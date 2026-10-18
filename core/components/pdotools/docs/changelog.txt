@@ -9,8 +9,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#357] [Fenom] Added the `{cache}` block tag for memoizing rendered fragments in the MODX cache under a global `fenomcache/`-prefixed key: the cache name must be a plain string literal without path separators or `..` segments, `lifetime` defaults to `0` (no expiry), and fragments must not contain user-specific data.
 
+### Changed
+
+- [#406] [pdoFetch] `&setTotal` now counts via `SELECT COUNT(*) FROM (<SELECT>)` instead of the deprecated `SQL_CALC_FOUND_ROWS` + `FOUND_ROWS()` (deprecated since MySQL 8.0.17 and slated for removal in a future version; still accepted by 8.4). `GROUP BY`/`HAVING`/`DISTINCT` semantics are preserved.
+
 ### Fixed
 
+- [#406] [pdoFetch] `&setTotal=1` no longer adds `SQL_CALC_FOUND_ROWS` to the `SELECT`.
 - [#395] [pdoField] Fixed lookup of TV names containing uppercase characters: the actual TV name is now resolved case-insensitively instead of lowercasing the requested field.
 - [#388] [pdoPage] Fixed trailing slash on canonical/prev/next link tags emitted with `&setMeta=1` (HTML5 void elements must not be self-closing).
 - [#382] [pdoFetch] Fixed loss of the `where` condition when combined with `tvFilters`: array, JSON-string and raw-string `where` values are now preserved and merged with the TV filter instead of being dropped.
