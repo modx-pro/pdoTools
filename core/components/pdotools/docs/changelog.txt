@@ -3,6 +3,17 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+## [Unreleased]
+
+### Added
+
+- [pdoFetch] Метод `supportsCategoryMemberExists()` позволяет адаптерам компонентов определить, что ядро само обрабатывает связи дополнительных категорий.
+
+### Changed
+
+- [pdoFetch] Дополнительные категории miniShop2 выбираются через `EXISTS` / `NOT EXISTS` без выгрузки всех `product_id` в PHP. Обработка применяется только к классам товаров; для остальных resource-классов прежний поиск по `msCategoryMember` больше не выполняется.
+- [pdoFetch] `parents_out` теперь исключает товары, связанные с исключёнными дополнительными категориями. При одновременных include/exclude исключение имеет приоритет.
+
 ## [2.14.1-pl] - 2026-09-01
 
 ### Fixed

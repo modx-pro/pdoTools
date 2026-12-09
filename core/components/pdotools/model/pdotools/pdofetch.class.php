@@ -611,6 +611,42 @@ class pdoFetch extends pdoTools
 
 
     /**
+     * Whether category membership can be delegated to core EXISTS predicates.
+     *
+     * @param array $where Current conditions
+     * @return bool
+     */
+    public function supportsCategoryMemberExists($where = array())
+    {
+        return !$this->hasCategoryMemberParentCondition($where);
+    }
+
+
+    /**
+     * Existing parent conditions disable core parents processing in additionalConditions().
+     *
+     * @param array $where
+     * @return bool
+     */
+    protected function hasCategoryMemberParentCondition($where)
+    {
+        foreach ((array)$where as $key => $value) {
+            if (!is_numeric($key) && preg_match('/(?:^|\.)parent(?::|$)/i', (string)$key)) {
+                return true;
+            }
+            if (is_array($value) && $this->hasCategoryMemberParentCondition($value)) {
+                return true;
+            }
+            if (is_numeric($key) && is_string($value) && preg_match('/\bparent\b/i', $value)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
+    /**
      * This method handles popular parameters and adds conditions to query
      *
      * @param array $where Current conditions
@@ -788,7 +824,7 @@ class pdoFetch extends pdoTools
                             empty($this->config['disableMS2'])
                         );
                         $memberTable = $isProduct ? $this->modx->getTableName('msCategoryMember') : '';
-                        $targetAlias = !empty($alias) ? $alias : $class;
+                        $targetAlias = $class;
 
                         // Add parent to conditions
                         if (!empty($parents_in)) {
@@ -811,6 +847,7 @@ class pdoFetch extends pdoTools
                         }
 
                         if (!empty($parents_out)) {
+                            // Exclusions are independent, so they win when include/exclude overlap.
                             $outList = implode(',', array_map('intval', $parents_out));
                             if ($isProduct && !empty($memberTable)) {
                                 $where[] = "`{$targetAlias}`.`parent` NOT IN ({$outList})";
