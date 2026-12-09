@@ -264,25 +264,422 @@ class pdoFetch extends pdoTools
         if ($this->config['setTotal'] && !in_array($this->config['return'], array('sql', 'ids'))) {
             $time = microtime(true);
 
-            // MySQL 8.4 removed SQL_CALC_FOUND_ROWS: count the same SELECT wrapped
-            // as a derived table. The trailing LIMIT/OFFSET is stripped so the count
-            // matches the unlimited result set; GROUP BY / HAVING / DISTINCT semantics
-            // stay identical to the previous FOUND_ROWS() behaviour.
-            $sql = $this->query->toSQL();
-            $withoutLimit = preg_replace('/\s+LIMIT\s+\d+(?:\s*,\s*\d+)?(?:\s+OFFSET\s+\d+)?\s*$/i', '', $sql);
+            // Rebuild a clone without LIMIT/OFFSET so the original query, its
+            // statement and bindings remain untouched. xPDOCriteria preserves
+            // the bindings when executing the derived-table count.
+            $countQuery = clone $this->query;
+            $countQuery->limit(0);
+            $countQuery->query['sortby'] = array();
+            if (!$this->normalizeCountColumns($countQuery) || !$countQuery->construct()) {
+                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Could not construct total rows query');
 
-            $q = $this->modx->prepare('SELECT COUNT(*) FROM (' . ($withoutLimit ?? $sql) . ') AS `_pdo_total`');
+                return;
+            }
+            $q = new xPDOCriteria(
+                $this->modx,
+                'SELECT COUNT(*) FROM (' . $countQuery->sql . ') AS `_pdo_total`',
+                $countQuery->bindings
+            );
+            if (!$q->stmt) {
+                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Could not prepare total rows query');
+
+                return;
+            }
 
             $tstart = microtime(true);
-            $q->execute();
+            if (!$q->stmt->execute()) {
+                $errors = $q->stmt->errorInfo();
+                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Could not execute total rows query: ' . $errors[2]);
+
+                return;
+            }
             $this->modx->queryTime += microtime(true) - $tstart;
             $this->modx->executedQueries++;
 
-            $total = $q->fetch(PDO::FETCH_COLUMN);
+            $total = $q->stmt->fetch(PDO::FETCH_COLUMN);
+            if ($total === false) {
+                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Could not fetch total rows count');
+
+                return;
+            }
             $this->modx->setPlaceholder($this->config['totalVar'], $total);
 
             $this->addTime('Total rows: <b>' . $total . '</b>', microtime(true) - $time);
         }
+    }
+
+
+    /**
+     * Give every derived-table column a unique output name without changing the source query.
+     *
+     * @param xPDOQuery $countQuery
+     * @return bool
+     */
+    protected function normalizeCountColumns($countQuery)
+    {
+        if (empty($this->query->stmt)
+            || !method_exists($this->query->stmt, 'columnCount')
+            || !method_exists($this->query->stmt, 'getColumnMeta')
+            || empty($countQuery->query['columns'])
+            || !is_array($countQuery->query['columns'])
+        ) {
+            return false;
+        }
+
+        $metadata = array();
+        $columnCount = $this->query->stmt->columnCount();
+        for ($i = 0; $i < $columnCount; $i++) {
+            $meta = $this->query->stmt->getColumnMeta($i);
+            if (!is_array($meta) || !array_key_exists('name', $meta)) {
+                return false;
+            }
+            $metadata[] = array(
+                'name' => (string)$meta['name'],
+                'table' => isset($meta['table']) ? (string)$meta['table'] : '',
+            );
+        }
+        if (empty($metadata)) {
+            return false;
+        }
+
+        $entries = array();
+        foreach ($countQuery->query['columns'] as $key => $expression) {
+            $expression = $this->stripCountSqlComments(trim($expression));
+            if ($expression === false || trim($expression) === '') {
+                return false;
+            }
+            $entries[] = array('key' => $key, 'expression' => trim($expression));
+        }
+        $items = $this->resolveCountColumnItems($entries, $metadata);
+        if ($items === false) {
+            return false;
+        }
+
+        $reserved = array();
+        foreach ($items as $item) {
+            if ($item['alias'] !== null) {
+                $reserved[strtolower($item['alias'])] = true;
+            }
+        }
+        $columns = array();
+        $used = array();
+        $suffix = 0;
+        foreach ($items as $item) {
+            $alias = $item['alias'];
+            if ($alias === null || isset($used[strtolower($alias)])) {
+                do {
+                    $alias = '_pdo_total_' . $suffix++;
+                } while (isset($reserved[strtolower($alias)]) || isset($used[strtolower($alias)]));
+            }
+            $used[strtolower($alias)] = true;
+            $expression = $item['escape']
+                ? $this->quoteCountIdentifier($item['expression'])
+                : $item['expression'];
+            $columns[] = $expression . ' AS ' . $this->quoteCountIdentifier($alias);
+        }
+        $countQuery->query['columns'] = $columns;
+
+        return true;
+    }
+
+
+    /**
+     * Align select entries with result metadata, backtracking wildcard lengths at explicit column anchors.
+     *
+     * @param array $entries
+     * @param array $metadata
+     * @param int $index
+     * @param int $offset
+     * @return array|bool
+     */
+    protected function resolveCountColumnItems($entries, $metadata, $index = 0, $offset = 0)
+    {
+        if ($index >= count($entries)) {
+            return $offset === count($metadata) ? array() : false;
+        }
+        $entry = $entries[$index];
+        $remaining = count($entries) - $index - 1;
+        $max = count($metadata) - $offset - $remaining;
+        $wildcard = $this->getCountWildcard($entry['expression']);
+        if ($wildcard !== false) {
+            $items = array();
+            for ($length = 0; $length < $max; $length++) {
+                if (!isset($metadata[$offset + $length])) {
+                    return false;
+                }
+                $meta = $metadata[$offset + $length];
+                if ($wildcard !== '' && strcasecmp($meta['table'], $wildcard) !== 0) {
+                    break;
+                }
+                $name = $this->quoteCountIdentifier($meta['name']);
+                $expression = $meta['table'] !== ''
+                    ? $this->quoteCountIdentifier($meta['table']) . '.' . $name
+                    : $name;
+                $items[] = array('expression' => $expression, 'alias' => null, 'escape' => false);
+                $rest = $this->resolveCountColumnItems($entries, $metadata, $index + 1, $offset + $length + 1);
+                if ($rest !== false) {
+                    return array_merge($items, $rest);
+                }
+            }
+
+            return false;
+        }
+
+        if (!isset($metadata[$offset])) {
+            return false;
+        }
+        $meta = $metadata[$offset];
+        $escape = !preg_match('/\bAS\b/i', $entry['expression'])
+            && !preg_match('/\./', $entry['expression'])
+            && !preg_match('/\(/', $entry['expression']);
+        list($expression, $alias) = $this->splitCountColumnAlias($entry['key'], $entry['expression'], $meta['name']);
+        if ($expression === '' || ($alias !== null && strcasecmp($alias, $meta['name']) !== 0)) {
+            return false;
+        }
+        if ($alias === null && !$this->matchesCountImplicitColumn($expression, $meta)) {
+            return false;
+        }
+        $rest = $this->resolveCountColumnItems($entries, $metadata, $index + 1, $offset + 1);
+        if ($rest === false) {
+            return false;
+        }
+
+        return array_merge(array(
+            array('expression' => $expression, 'alias' => $alias, 'escape' => $escape),
+        ), $rest);
+    }
+
+
+    /**
+     * Anchor simple qualified and unqualified fields to their actual metadata column.
+     *
+     * @param string $expression
+     * @param array $meta
+     * @return bool
+     */
+    protected function matchesCountImplicitColumn($expression, $meta)
+    {
+        $identifier = '(?:`(?:``|[^`])+`|[a-zA-Z_][a-zA-Z0-9_$]*)';
+        if (!preg_match('/^(' . $identifier . ')(?:\.(' . $identifier . '))?$/', $expression, $matches)) {
+            return true;
+        }
+        $field = $this->unquoteCountIdentifier(isset($matches[2]) && $matches[2] !== '' ? $matches[2] : $matches[1]);
+        if (strcasecmp($field, $meta['name']) !== 0) {
+            return false;
+        }
+        if (isset($matches[2]) && $matches[2] !== '' && $meta['table'] !== '') {
+            return strcasecmp($this->unquoteCountIdentifier($matches[1]), $meta['table']) === 0;
+        }
+
+        return true;
+    }
+
+
+    /**
+     * Split a top-level explicit alias from a select expression.
+     *
+     * @param int|string $key
+     * @param string $expression
+     * @param string $metadataName
+     * @return array
+     */
+    protected function splitCountColumnAlias($key, $expression, $metadataName)
+    {
+        if (!is_int($key)) {
+            return array($expression, $this->unquoteCountIdentifier((string)$key));
+        }
+
+        $identifier = '(?:`(?:``|[^`])+`|\'(?:\'\'|\\\\.|[^\'\\\\])*\'|"(?:""|\\\\.|[^"\\\\])*"|[a-zA-Z_][a-zA-Z0-9_$]*)';
+        if (preg_match('/\s+AS\s+(' . $identifier . ')\s*$/i', $expression, $matches, PREG_OFFSET_CAPTURE)
+            && $this->isCountSqlTopLevel($expression, $matches[0][1])
+        ) {
+            $body = trim(substr($expression, 0, $matches[0][1]));
+            if ($body !== '') {
+                return array($body, $this->unquoteCountIdentifier($matches[1][0]));
+            }
+        }
+
+        if (preg_match('/\s+(' . $identifier . ')\s*$/', $expression, $matches, PREG_OFFSET_CAPTURE)
+            && $this->isCountSqlTopLevel($expression, $matches[0][1])
+        ) {
+            $alias = $this->unquoteCountIdentifier($matches[1][0]);
+            $body = trim(substr($expression, 0, $matches[0][1]));
+            if ($body !== '' && substr($body, -1) !== '.' && strcasecmp($metadataName, $alias) === 0) {
+                return array($body, $alias);
+            }
+        }
+
+        return array($expression, null);
+    }
+
+
+    /**
+     * Remove non-executable SQL comments from a count-only select expression.
+     *
+     * @param string $expression
+     * @return string|bool
+     */
+    protected function stripCountSqlComments($expression)
+    {
+        $result = '';
+        $length = strlen($expression);
+        for ($i = 0; $i < $length; $i++) {
+            $char = $expression[$i];
+            if ($char === '`' || $char === "'" || $char === '"') {
+                $quote = $char;
+                $result .= $char;
+                for ($i++; $i < $length; $i++) {
+                    $char = $expression[$i];
+                    $result .= $char;
+                    if ($char === '\\' && $quote !== '`' && $i + 1 < $length) {
+                        $result .= $expression[++$i];
+                    } elseif ($char === $quote) {
+                        if ($i + 1 < $length && $expression[$i + 1] === $quote) {
+                            $result .= $expression[++$i];
+                        } else {
+                            break;
+                        }
+                    }
+                }
+                continue;
+            }
+            if ($char === '/' && $i + 1 < $length && $expression[$i + 1] === '*') {
+                $executable = isset($expression[$i + 2])
+                    && ($expression[$i + 2] === '!' || substr($expression, $i + 2, 2) === 'M!');
+                $end = strpos($expression, '*/', $i + 2);
+                if ($executable || $end === false) {
+                    return false;
+                }
+                $result .= ' ';
+                $i = $end + 1;
+                continue;
+            }
+            $lineComment = $char === '#'
+                || ($char === '-' && $i + 1 < $length && $expression[$i + 1] === '-'
+                    && (!isset($expression[$i + 2]) || ctype_space($expression[$i + 2])));
+            if ($lineComment) {
+                while ($i < $length && $expression[$i] !== "\n" && $expression[$i] !== "\r") {
+                    $i++;
+                }
+                $result .= ' ';
+                if ($i < $length) {
+                    $result .= $expression[$i];
+                }
+                continue;
+            }
+            $result .= $char;
+        }
+
+        return $result;
+    }
+
+
+    /**
+     * Check that a position is outside parentheses and quoted strings.
+     *
+     * @param string $sql
+     * @param int $offset
+     * @return bool
+     */
+    protected function isCountSqlTopLevel($sql, $offset)
+    {
+        $depth = 0;
+        $quote = null;
+        for ($i = 0; $i < $offset; $i++) {
+            $char = $sql[$i];
+            if ($quote !== null) {
+                if ($char === '\\' && $quote !== '`') {
+                    $i++;
+                } elseif ($char === $quote) {
+                    if ($i + 1 < $offset && $sql[$i + 1] === $quote) {
+                        $i++;
+                    } else {
+                        $quote = null;
+                    }
+                }
+                continue;
+            }
+            if ($char === '`' || $char === "'" || $char === '"') {
+                $quote = $char;
+            } elseif ($char === '(') {
+                $depth++;
+            } elseif ($char === ')') {
+                $depth--;
+            }
+        }
+
+        return $depth === 0 && $quote === null;
+    }
+
+
+    /**
+     * Return an empty string for *, a table alias for alias.*, or false.
+     *
+     * @param string $expression
+     * @return string|bool
+     */
+    protected function getCountWildcard($expression)
+    {
+        if ($expression === '*') {
+            return '';
+        }
+        if (preg_match('/^(`(?:``|[^`])+`|[a-zA-Z_][a-zA-Z0-9_$]*)\.\*$/', $expression, $matches)) {
+            return $this->unquoteCountIdentifier($matches[1]);
+        }
+
+        return false;
+    }
+
+
+    /**
+     * @param string $identifier
+     * @return string
+     */
+    protected function unquoteCountIdentifier($identifier)
+    {
+        $identifier = trim($identifier);
+        $length = strlen($identifier);
+        if ($length > 1) {
+            $quote = $identifier[0];
+            if (($quote === '`' || $quote === "'" || $quote === '"') && $identifier[$length - 1] === $quote) {
+                $identifier = substr($identifier, 1, -1);
+                if ($quote === '`') {
+                    $identifier = str_replace('``', '`', $identifier);
+                } else {
+                    $identifier = str_replace($quote . $quote, $quote, $identifier);
+                    $unescaped = '';
+                    $length = strlen($identifier);
+                    for ($i = 0; $i < $length; $i++) {
+                        if ($identifier[$i] === '\\' && $i + 1 < $length) {
+                            $next = $identifier[++$i];
+                            $map = array('0' => "\0", 'b' => "\x08", 'n' => "\n", 'r' => "\r", 't' => "\t", 'Z' => "\x1a");
+                            if ($next === '%' || $next === '_') {
+                                $unescaped .= '\\' . $next;
+                            } elseif (array_key_exists($next, $map)) {
+                                $unescaped .= $map[$next];
+                            } else {
+                                $unescaped .= $next;
+                            }
+                        } else {
+                            $unescaped .= $identifier[$i];
+                        }
+                    }
+                    $identifier = $unescaped;
+                }
+            }
+        }
+
+        return $identifier;
+    }
+
+
+    /**
+     * @param string $identifier
+     * @return string
+     */
+    protected function quoteCountIdentifier($identifier)
+    {
+        return '`' . str_replace('`', '``', $identifier) . '`';
     }
 
 

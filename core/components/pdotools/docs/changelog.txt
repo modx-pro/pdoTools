@@ -7,11 +7,11 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
-- [pdoFetch] `&setTotal`: total считается запросом `SELECT COUNT(*) FROM (<SELECT>)` вместо удалённого в MySQL 8.4 `SQL_CALC_FOUND_ROWS` + `FOUND_ROWS()`. Семантика (`GROUP BY` / `HAVING` / `DISTINCT`, без `LIMIT`) сохранена.
+- [pdoFetch] `&setTotal=1`: total считается запросом `SELECT COUNT(*) FROM (<SELECT>)` вместо deprecated `SQL_CALC_FOUND_ROWS` + `FOUND_ROWS()`. Клон исходного query сохраняет bindings и не меняет основной запрос; LIMIT/OFFSET снимаются на уровне builder, а выходные имена колонок count-клона уникализируются. Семантика `GROUP BY` / `HAVING` / `DISTINCT` сохранена.
 
-### Fixed
+### Removed
 
-- [pdoFetch] `&setTotal=`1`` больше не добавляет `SQL_CALC_FOUND_ROWS` в `SELECT` — на MySQL 8.4 такой запрос завершался ошибкой синтаксиса.
+- [pdoFetch] `SQL_CALC_FOUND_ROWS` и `FOUND_ROWS()` больше не используются для расчёта total и не появляются в `return=sql`.
 
 ## [2.14.1-pl] - 2026-09-01
 
