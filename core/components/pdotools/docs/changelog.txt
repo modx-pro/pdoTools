@@ -8,10 +8,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Added
 
 - [#357] [Fenom] Added the `{cache}` block tag for memoizing rendered fragments in the MODX cache under a global `fenomcache/`-prefixed key: the cache name must be a plain string literal without path separators or `..` segments, `lifetime` defaults to `0` (no expiry), and fragments must not contain user-specific data.
+- [pdoFetch] Added the `supportsCategoryMemberExists()` method so component adapters can detect that the core handles additional-category relations itself.
 
 ### Changed
 
 - [#406] [pdoFetch] `&setTotal` now counts via `SELECT COUNT(*) FROM (<SELECT>)` instead of the deprecated `SQL_CALC_FOUND_ROWS` + `FOUND_ROWS()` (deprecated since MySQL 8.0.17 and slated for removal in a future version; still accepted by 8.4). The count query clones the original query (bindings preserved, main query untouched, `LIMIT`/`OFFSET` dropped on the clone only). `GROUP BY`/`HAVING`/`DISTINCT` semantics are preserved.
+- [pdoFetch] Additional miniShop2 categories are now matched with correlated `EXISTS`/`NOT EXISTS` instead of loading all member `product_id` values into PHP. The member path now applies only to product classes; for other resource classes the former `msCategoryMember` lookup no longer runs.
+- [pdoFetch] `parents_out` now also excludes products linked to excluded additional categories. When a product is in both an included and an excluded category, the exclusion wins.
 
 ### Fixed
 
