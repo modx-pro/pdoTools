@@ -172,6 +172,41 @@ class pdoTools
 
 
     /**
+     * Return a positive numeric value of the `first` config option.
+     *
+     * @return integer
+     */
+    public function getFirst()
+    {
+        if (!isset($this->config['first']) || !is_numeric($this->config['first'])) {
+            return 0;
+        }
+        $first = (int)$this->config['first'];
+
+        return $first > 0 ? $first : 0;
+    }
+
+
+    /**
+     * Return the index of the first rendered row.
+     * An explicit `idx` takes precedence over `first`.
+     *
+     * @return integer
+     */
+    public function getStartIdx()
+    {
+        $hasIdx = isset($this->config['idx']) && is_numeric($this->config['idx']);
+        $first = $this->getFirst();
+        if ($first && !$hasIdx) {
+            return $first;
+        }
+        $idx = $hasIdx ? (int)$this->config['idx'] : 1;
+
+        return $idx + (int)$this->config['offset'];
+    }
+
+
+    /**
      * Return timings log
      *
      * @param bool $string Return array or formatted string
@@ -634,14 +669,18 @@ class pdoTools
     public function defineChunk($properties = array())
     {
         $idx = isset($properties['idx']) ? (integer)$properties['idx'] : $this->idx++;
-        $idx -= (integer)$this->config['offset'];
+        $first = $this->getStartIdx();
+        if (!empty($this->config['last'])) {
+            $last = is_numeric($this->config['last']) ? (int)$this->config['last'] : 0;
+        } else {
+            $last = $this->count + $first - 1;
+        }
+        $hasIdx = isset($this->config['idx']) && is_numeric($this->config['idx']);
+        $position = $this->getFirst() && !$hasIdx
+            ? $idx - $first + 1
+            : $idx - (integer)$this->config['offset'];
 
-        $first = empty($this->config['first']) ? ((integer)$this->config['offset'] + 1) : (integer)$this->config['first'];
-        $last = empty($this->config['last'])
-            ? ($this->count + (integer)$this->config['offset'])
-            : (integer)$this->config['last'];
-
-        $odd = !($idx & 1);
+        $odd = !($position & 1);
         $resourceTpl = '';
         if ($idx == $first && !empty($this->config['tplFirst'])) {
             $resourceTpl = $this->config['tplFirst'];
@@ -649,13 +688,13 @@ class pdoTools
             if ($idx == $last && !empty($this->config['tplLast'])) {
                 $resourceTpl = $this->config['tplLast'];
             } else {
-                if (!empty($this->config['tpl_' . $idx])) {
-                    $resourceTpl = $this->config['tpl_' . $idx];
+                if (!empty($this->config['tpl_' . $position])) {
+                    $resourceTpl = $this->config['tpl_' . $position];
                 } else {
-                    if ($idx > 1) {
+                    if ($position > 1) {
                         $divisors = array();
-                        for ($i = $idx; $i > 1; $i--) {
-                            if (($idx % $i) === 0) {
+                        for ($i = $position; $i > 1; $i--) {
+                            if (($position % $i) === 0) {
                                 $divisors[] = $i;
                             }
                         }

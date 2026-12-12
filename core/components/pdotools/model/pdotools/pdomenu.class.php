@@ -83,10 +83,13 @@ class pdoMenu
     public function templateTree($tree = array())
     {
         $this->tree = $tree;
-        $count = count($tree);
+        $count = count(array_filter($tree, static function ($row) {
+            return !empty($row['id']);
+        }));
         $output = '';
 
         $idx = $this->pdoTools->idx;
+        $last = $idx + $count - 1;
         $this->pdoTools->addTime('Start template tree');
         foreach ($tree as $row) {
             if (empty($row['id'])) {
@@ -94,7 +97,7 @@ class pdoMenu
             }
             $this->level = 1;
             $row['idx'] = $idx++;
-            $row['last'] = (integer)$row['idx'] == $count;
+            $row['last'] = (integer)$row['idx'] == $last;
 
             $output .= $this->templateBranch($row);
         }
@@ -133,9 +136,10 @@ class pdoMenu
             $idx = $this->pdoTools->idx;
             $this->level++;
             $count = count($row['children']);
+            $last = $idx + $count - 1;
             foreach ($row['children'] as $v) {
                 $v['idx'] = $idx++;
-                $v['last'] = (integer)$v['idx'] == $count;
+                $v['last'] = (integer)$v['idx'] == $last;
 
                 $children .= $this->templateBranch($v);
             }
@@ -235,7 +239,7 @@ class pdoMenu
         if (!empty($this->pdoTools->config['rowClass'])) {
             $classes[] = $this->pdoTools->config['rowClass'];
         }
-        if ($row['idx'] == 1 && !empty($this->pdoTools->config['firstClass'])) {
+        if ($row['idx'] == $this->pdoTools->getStartIdx() && !empty($this->pdoTools->config['firstClass'])) {
             $classes[] = $this->pdoTools->config['firstClass'];
         } elseif (!empty($row['last']) && !empty($this->pdoTools->config['lastClass'])) {
             $classes[] = $this->pdoTools->config['lastClass'];
