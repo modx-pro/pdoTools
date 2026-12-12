@@ -1,0 +1,179 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+# PHP version coverage adapted to MODX 2.8.x support: composer.json of
+# MODX Revolution 2.x requires php >=5.6, the 2.8.8 release notes
+# recommend 8.1+ for production and explicitly exclude 8.4 for the
+# 2.8.x branch (breaking dependency updates), while MODX Cloud lists
+# 8.3 as preferred for Revolution. Tests therefore run on 7.4-8.3
+# (PHPUnit 9.6 floor is 7.3; prod code itself keeps its old-PHP
+# compatibility and is not syntax-gated by the test platform pin).
+
+jobs:
+  lint:
+    name: PHP lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["7.4", "8.0", "8.1", "8.2", "8.3"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - name: Lint sources
+        run: find core/components/pdotools/model core/components/pdotools/elements core/components/pdotools/tests _build/ci-install-package.php -name '*.php' -exec php -l {} +
+
+  unit:
+    name: Unit
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["7.4", "8.0", "8.1", "8.2", "8.3"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer
+      - name: Install
+        working-directory: core/components/pdotools
+        run: composer install --no-interaction --prefer-dist
+      - name: Composer audit
+        working-directory: core/components/pdotools
+        run: composer audit --locked --no-interaction
+      - name: Unit tests
+        working-directory: core/components/pdotools
+        run: composer test
+
+  integration:
+    name: Integration
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["7.4", "8.1", "8.2", "8.3"]
+    services:
+      mysql:
+        image: mariadb:10.6
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: modx
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, mysqli, gd, zip, json, xml, mbstring, curl, tokenizer
+          coverage: none
+          tools: composer
+      - name: Install package deps
+        working-directory: core/components/pdotools
+        run: composer install --no-interaction --prefer-dist
+      - name: Download MODX 2.8.8-pl
+        run: |
+          curl -fsSL -o modx.zip https://modx.s3.amazonaws.com/releases/2.8.8/modx-2.8.8-pl.zip
+          echo "e2eca7e39406a379ae337ccc552d56c69eec0b37697218226a0bbfef50d072a0  modx.zip" | sha256sum -c -
+          unzip -q modx.zip
+          mv modx-2.8.8-pl modx
+          rm modx.zip
+      - name: Install MODX (CLI)
+        working-directory: modx
+        run: |
+          MODX_ROOT="${GITHUB_WORKSPACE}/modx"
+          cat > setup/config.xml <<XML
+          <modx>
+            <database_type>mysql</database_type>
+            <database_server>127.0.0.1</database_server>
+            <database>modx</database>
+            <database_user>root</database_user>
+            <database_password>root</database_password>
+            <database_connection_charset>utf8mb4</database_connection_charset>
+            <database_charset>utf8mb4</database_charset>
+            <database_collation>utf8mb4_unicode_ci</database_collation>
+            <table_prefix>modx_</table_prefix>
+            <https_port>443</https_port>
+            <http_host>localhost</http_host>
+            <inplace>0</inplace>
+            <unpacked>0</unpacked>
+            <language>en</language>
+            <cmsadmin>admin</cmsadmin>
+            <cmspassword>AdminAdmin1</cmspassword>
+            <cmsadminemail>admin@example.com</cmsadminemail>
+            <core_path>${MODX_ROOT}/core/</core_path>
+            <context_mgr_path>${MODX_ROOT}/manager/</context_mgr_path>
+            <context_mgr_url>/manager/</context_mgr_url>
+            <context_connectors_path>${MODX_ROOT}/connectors/</context_connectors_path>
+            <context_connectors_url>/connectors/</context_connectors_url>
+            <context_web_path>${MODX_ROOT}/</context_web_path>
+            <context_web_url>/</context_web_url>
+            <remove_setup_directory>0</remove_setup_directory>
+          </modx>
+          XML
+          sed -i 's/^[[:space:]]*//' setup/config.xml
+          php setup/index.php --installmode=new --config="${MODX_ROOT}/setup/config.xml"
+          test -f core/config/config.inc.php
+          test -f config.core.php
+      - name: Enable package auto-install
+        run: |
+          sed -i "s/define('PKG_AUTO_INSTALL', false)/define('PKG_AUTO_INSTALL', true)/" _build/build.config.php
+          grep -q "define('PKG_AUTO_INSTALL', true)" _build/build.config.php
+      - name: Build and install transport
+        run: php _build/ci-install-package.php
+      - name: Integration tests
+        working-directory: core/components/pdotools
+        env:
+          MODX_TEST_BASE: ${{ github.workspace }}/modx/
+        run: composer test:integration
+
+  coverage:
+    name: Coverage
+    # Secrets (CODECOV_TOKEN) are not available on fork pull requests.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "7.4"
+          coverage: pcov
+          tools: composer
+      - name: Install
+        working-directory: core/components/pdotools
+        run: composer install --no-interaction --prefer-dist
+      - name: Unit coverage
+        working-directory: core/components/pdotools
+        run: composer test:coverage
+      - name: Upload HTML report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-html
+          path: core/components/pdotools/coverage/html
+      - name: Upload to Codecov
+        # Skip silently until CODECOV_TOKEN is configured for this repo.
+        if: ${{ env.CODECOV_TOKEN != '' }}
+        uses: codecov/codecov-action@v5
+        with:
+          files: core/components/pdotools/coverage/clover.xml
+          fail_ci_if_error: true
+          token: ${{ secrets.CODECOV_TOKEN }}
