@@ -617,11 +617,13 @@ class FenomX extends Fenom
 
             return preg_split($pattern, $value);
         };
-        
+
         // {cache 'name' lifetime=60}...{/cache} — memoize the block
         // output in the MODX cache. The name must be a plain string
-        // literal; a cache hit is checked with === false, so empty
-        // and '0' contents are cached correctly too.
+        // literal without path separators; a cache hit is checked with
+        // === false, so empty and '0' contents are cached correctly too.
+        // An `options` parameter is accepted for compatibility but never
+        // passed through to the cache manager.
         $this->_actions['cache'] = [
             'type'  => self::BLOCK_COMPILER,
             'open'  => static function ($tokens, $scope) {
@@ -629,10 +631,11 @@ class FenomX extends Fenom
                 $cname = $scope->tpl->parsePlainArg($tokens, $name);
                 $params = [
                     'lifetime' => 0,
+                    'options' => 'array()',
                 ];
                 $params = $scope->tpl->parseParams($tokens, $params);
 
-                if (!$name) {
+                if ($name === false || $name === '' || preg_match('#[/\\\\]#', $name) || strpos($name, '..') !== false) {
                     throw new \RuntimeException("Invalid cache name");
                 }
 
@@ -642,10 +645,15 @@ class FenomX extends Fenom
 
                 return "{$scope['var']} = \$var[\"_modx\"]->cacheManager->get({$scope['name']});\n"
                     . "if ({$scope['var']} === false || {$scope['var']} === null) {\n"
-                    . "ob_start();\n";
+                    . "ob_start();\n"
+                    . "try {\n";
             },
             'close' => static function ($tokens, $scope) {
-                return "{$scope['var']} = ob_get_clean();\n"
+                return "} catch (\\Throwable \$e) {\n"
+                    . "ob_end_clean();\n"
+                    . "throw \$e;\n"
+                    . "}\n"
+                    . "{$scope['var']} = ob_get_clean();\n"
                     . "\$var[\"_modx\"]->cacheManager->set({$scope['name']}, {$scope['var']}, {$scope['params']['lifetime']});\n"
                     . "}\n"
                     . "echo {$scope['var']};\n";

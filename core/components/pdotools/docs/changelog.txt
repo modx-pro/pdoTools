@@ -5,6 +5,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- [#357] [Fenom] Added the `{cache}` block tag for memoizing rendered fragments in the MODX cache (static string cache name required; `lifetime` parameter supported).
+
 ### Fixed
 
 - [#395] [pdoField] Fixed lookup of TV names containing uppercase characters: the actual TV name is now resolved case-insensitively instead of lowercasing the requested field.
