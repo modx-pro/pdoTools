@@ -3,6 +3,12 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+## [Unreleased]
+
+### Fixed
+
+- [#395] [pdoField] Fixed lookup of TV names containing uppercase characters: the actual TV name is now resolved case-insensitively instead of lowercasing the requested field.
+
 ## [2.14.1-pl] - 2026-09-01
 
 ### Fixed
