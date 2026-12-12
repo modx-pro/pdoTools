@@ -262,17 +262,17 @@ if ($isAjax) {
         $canurl = $pdoPage->pdoTools->config['scheme'] !== 'full'
             ? $pdoPage->getCanonicalUrl($url)
             : $url;
-        $modx->regClientStartupHTMLBlock('<link rel="canonical" href="' . $canurl . '"/>');
+        $modx->regClientStartupHTMLBlock('<link rel="canonical" href="' . $canurl . '">');
         if ($data[$pageVarKey] > 1) {
             $prevUrl = $pdoPage->makePageLink($canurl, $data[$pageVarKey] - 1);
             $modx->regClientStartupHTMLBlock(
-                '<link rel="prev" href="' . $prevUrl . '"/>'
+                '<link rel="prev" href="' . $prevUrl . '">'
             );
         }
         if ($data[$pageVarKey] < $data[$pageCountVar]) {
             $nextUrl = $pdoPage->makePageLink($canurl, $data[$pageVarKey] + 1);
             $modx->regClientStartupHTMLBlock(
-                '<link rel="next" href="' . $nextUrl . '"/>'
+                '<link rel="next" href="' . $nextUrl . '">'
             );
         }
     }
