@@ -3,6 +3,19 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+## [Unreleased]
+
+### Fixed
+
+- [#395] [pdoField] Fixed lookup of TV names containing uppercase characters: the actual TV name is now resolved case-insensitively instead of lowercasing the requested field.
+- [#388] [pdoPage] Fixed trailing slash on canonical/prev/next link tags emitted with `&setMeta=1` (HTML5 void elements must not be self-closing).
+- [#382] [pdoFetch] Fixed loss of the `where` condition when combined with `tvFilters`: array, JSON-string and raw-string `where` values are now preserved and merged with the TV filter instead of being dropped.
+- [#375] [pdoMenu] Added support for the `sql`, `ids`, `json` and `serialize` return modes (in addition to `chunks`/`data`), including the `&returnIds` alias.
+- [#369] [pdoMenu] Fixed the active class for weblink parents: `hereClass` and `tplParentRowActive` now also match by the item's own id in the current page's ancestor chain, not only by the weblink target.
+- [#368] [pdoFetch] Fixed broken queries when the sort field does not exist on the selected class (e.g. the default `publishedon` with a non-resource `&class`): sorting falls back to the primary key instead of an SQL error.
+- [#354] [pdoPage] Fixed the missing `outputSeparator` between ajax-loaded pages: append-mode (`button`/`scroll`) output on pages > 1 now starts with the separator.
+- [#299] [pdoTools] Fixed `&first` handling: `first` now sets the starting index of `[[+idx]]` (and the default `last` is `count + first - 1`) instead of only selecting `tplFirst`; an explicit `&idx` still takes precedence.
+
 ## [2.14.1-pl] - 2026-09-01
 
 ### Fixed
