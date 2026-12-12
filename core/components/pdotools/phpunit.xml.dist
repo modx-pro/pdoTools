@@ -17,7 +17,9 @@
             <directory>tests/Integration</directory>
         </testsuite>
     </testsuites>
-    <coverage processUncoveredFiles="true">
+    <!-- Uncovered-file inclusion would execute legacy files that require a
+         live MODX tree at load time (e.g. model/pdotools/modparser.class.php). -->
+    <coverage processUncoveredFiles="false">
         <include>
             <directory suffix=".php">model</directory>
             <directory suffix=".php">elements</directory>

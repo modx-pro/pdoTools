@@ -149,6 +149,8 @@ jobs:
     # Secrets (CODECOV_TOKEN) are not available on fork pull requests.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    env:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     steps:
       - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
@@ -168,6 +170,8 @@ jobs:
           name: coverage-html
           path: core/components/pdotools/coverage/html
       - name: Upload to Codecov
+        # Skip silently until CODECOV_TOKEN is configured for this repo.
+        if: ${{ env.CODECOV_TOKEN != '' }}
         uses: codecov/codecov-action@v5
         with:
           files: core/components/pdotools/coverage/clover.xml
