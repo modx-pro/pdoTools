@@ -56,4 +56,117 @@ class SnippetPdoMenuTest extends ModxTestCase
             );
         }
     }
+
+    /**
+     * All &return modes must work for pdoMenu (#375): chunks/data were
+     * the only ones honoured before, the rest silently rendered HTML.
+     */
+    public function testReturnModes()
+    {
+        $root = $this->createDocument(array(
+            'pagetitle' => 'MenuReturnRoot',
+            'alias' => '__test-menu-return-root',
+            'parent' => 0,
+        ));
+        $alpha = $this->createDocument(array(
+            'pagetitle' => 'MenuAlpha',
+            'alias' => '__test-menu-return-alpha',
+            'parent' => (int)$root->get('id'),
+            'menuindex' => 1,
+        ));
+        $beta = $this->createDocument(array(
+            'pagetitle' => 'MenuBeta',
+            'alias' => '__test-menu-return-beta',
+            'parent' => (int)$root->get('id'),
+            'menuindex' => 2,
+        ));
+        $alpha1 = $this->createDocument(array(
+            'pagetitle' => 'MenuAlphaOne',
+            'alias' => '__test-menu-return-alpha1',
+            'parent' => (int)$alpha->get('id'),
+            'menuindex' => 1,
+        ));
+        $alpha2 = $this->createDocument(array(
+            'pagetitle' => 'MenuAlphaTwo',
+            'alias' => '__test-menu-return-alpha2',
+            'parent' => (int)$alpha->get('id'),
+            'menuindex' => 2,
+        ));
+        $beta1 = $this->createDocument(array(
+            'pagetitle' => 'MenuBetaOne',
+            'alias' => '__test-menu-return-beta1',
+            'parent' => (int)$beta->get('id'),
+            'menuindex' => 1,
+        ));
+        $this->refreshModx();
+
+        $base = array('parents' => (int)$root->get('id'), 'level' => 3);
+        // Tree DFS order: Alpha, AlphaOne, AlphaTwo, Beta, BetaOne.
+        $expectedIds = implode(',', array(
+            (int)$alpha->get('id'),
+            (int)$alpha1->get('id'),
+            (int)$alpha2->get('id'),
+            (int)$beta->get('id'),
+            (int)$beta1->get('id'),
+        ));
+
+        // chunks (default) and data controls.
+        $chunks = (string)$this->runSnippet('pdoMenu', $base);
+        $this->assertStringContainsString('MenuAlpha', $chunks);
+        $data = $this->runSnippet('pdoMenu', array_merge($base, array('return' => 'data')));
+        $this->assertIsArray($data);
+        // Root nodes form a plain list (snippet merges pseudo-root children).
+        $this->assertCount(2, $data);
+        $this->assertSame('MenuAlpha', $data[0]['pagetitle']);
+        $this->assertSame('MenuBeta', $data[1]['pagetitle']);
+        $this->assertArrayHasKey('children', $data[0]);
+        $this->assertCount(2, $data[0]['children']);
+        $betaChildren = array_values($data[1]['children']);
+        $this->assertSame('MenuBetaOne', $betaChildren[0]['pagetitle']);
+
+        // ids and its returnIds alias.
+        $this->assertSame($expectedIds, (string)$this->runSnippet('pdoMenu', array_merge($base, array('return' => 'ids'))));
+        $this->assertSame($expectedIds, (string)$this->runSnippet('pdoMenu', array_merge($base, array('returnIds' => 1))));
+
+        // ids through toPlaceholder: snippet prints nothing, placeholder holds ids.
+        $returned = $this->runSnippet('pdoMenu', array_merge($base, array(
+            'return' => 'ids',
+            'toPlaceholder' => 'menuReturnIds',
+        )));
+        $this->assertEmpty($returned);
+        $this->assertSame($expectedIds, (string)$this->modx()->getPlaceholder('menuReturnIds'));
+
+        // json/serialize expose the same tree as data.
+        $json = (string)$this->runSnippet('pdoMenu', array_merge($base, array('return' => 'json')));
+        $decoded = json_decode($json, true);
+        $this->assertIsArray($decoded);
+        $this->assertSame($data, $decoded);
+
+        $serialized = (string)$this->runSnippet('pdoMenu', array_merge($base, array('return' => 'serialize')));
+        $this->assertSame($data, unserialize($serialized));
+
+        // sql: raw query text of the menu fetch, not executed output.
+        $sql = (string)$this->runSnippet('pdoMenu', array_merge($base, array('return' => 'sql')));
+        $this->assertStringStartsWith('SELECT', $sql);
+        $this->assertStringContainsString('site_content', $sql);
+        $this->assertStringNotContainsString('<li', $sql);
+
+        // Empty tree: ids is '', json is '[]'.
+        $empty = $this->createDocument(array(
+            'pagetitle' => 'MenuReturnEmpty',
+            'alias' => '__test-menu-return-empty',
+            'parent' => 0,
+        ));
+        $this->refreshModx();
+        $this->assertSame('', (string)$this->runSnippet('pdoMenu', array(
+            'parents' => (int)$empty->get('id'),
+            'level' => 3,
+            'return' => 'ids',
+        )));
+        $this->assertSame('[]', (string)$this->runSnippet('pdoMenu', array(
+            'parents' => (int)$empty->get('id'),
+            'level' => 3,
+            'return' => 'json',
+        )));
+    }
 }

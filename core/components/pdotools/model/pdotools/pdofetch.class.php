@@ -955,11 +955,12 @@ class pdoFetch extends pdoTools
         if (!empty($this->config['where'])) {
             $tmp = $this->config['where'];
             if (is_string($tmp) && ($tmp[0] == '{' || $tmp[0] == '[')) {
-                $where = json_decode($tmp, true);
+                $tmp = json_decode($tmp, true);
             }
-            if (!is_array($where)) {
-                $where = array($where);
+            if (!is_array($tmp)) {
+                $tmp = array($tmp);
             }
+            $where = $tmp;
         }
 
         $conditions = array();
@@ -988,10 +989,11 @@ class pdoFetch extends pdoTools
             }
             $conditions[] = implode(' AND ', $condition);
         }
-        if (count($conditions) > 1) {
-            $where[] = '((' . implode(') OR (', $conditions) . '))';
-        } else {
-            $where[] = $conditions[0];
+        $tvCondition = count($conditions) > 1
+            ? '((' . implode(') OR (', $conditions) . '))'
+            : $conditions[0];
+        if (!in_array($tvCondition, $where, true)) {
+            $where[] = $tvCondition;
         }
 
         $this->config['includeTVs'] = implode(',', $includeTVs);
@@ -1106,9 +1108,10 @@ class pdoFetch extends pdoTools
             } elseif (is_string($where) && ($where[0] == '{' || $where[0] == '[')) {
                 $where = json_decode($where, true);
             }
-            if (is_array($where)) {
-                $config['where'] = $where;
+            if (!is_array($where)) {
+                $where = array($where);
             }
+            $config['where'] = $where;
         }
 
         $instance->setConfig($config, true);
