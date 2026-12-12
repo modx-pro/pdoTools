@@ -128,30 +128,52 @@ $pdoFetch->addTime('Conditions prepared');
 
 // Fields to select
 $resourceColumns = array_keys($modx->getFieldMeta($class));
-$field = strtolower($field);
-if (in_array($field, $resourceColumns)) {
-    $scriptProperties['select'] = [$class => $field];
+// TV names are case-sensitive identifiers whose lookup depends on the
+// name column collation: resolve the actual stored name first (once,
+// case-insensitively), then fetch with that exact name. A lowercase
+// copy is used only for resource column checks and row key matching.
+$resolveTvName = function ($name) use ($modx) {
+    if (!is_string($name) || $name === '') {
+        return $name;
+    }
+    $query = $modx->newQuery('modTemplateVar');
+    $query->select('name');
+    $query->limit(1);
+    $query->where('LOWER(name) = ' . $modx->quote(strtolower($name)));
+    if ($query->prepare() && $query->stmt->execute()) {
+        $row = $query->stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row && !empty($row['name'])) {
+            return $row['name'];
+        }
+    }
+
+    return $name;
+};
+
+$fieldLower = strtolower((string)$field);
+$defaultLower = !empty($default) ? strtolower((string)$default) : '';
+if (in_array($fieldLower, $resourceColumns)) {
+    $scriptProperties['select'] = [$class => $fieldLower];
     $scriptProperties['includeTVs'] = '';
 } elseif ($isResource) {
     $scriptProperties['select'] = [$class => 'id'];
-    $scriptProperties['includeTVs'] = $field;
+    $scriptProperties['includeTVs'] = $resolveTvName($field);
 }
 // Additional default field
 if (!empty($default)) {
-    $default = strtolower($default);
-    if (in_array($default, $resourceColumns)) {
-        $scriptProperties['select'][$class] .= ',' . $default;
+    if (in_array($defaultLower, $resourceColumns)) {
+        $scriptProperties['select'][$class] .= ',' . $defaultLower;
     } elseif ($isResource) {
         $scriptProperties['includeTVs'] = empty($scriptProperties['includeTVs'])
-            ? $default
-            : $scriptProperties['includeTVs'] . ',' . $default;
+            ? $resolveTvName($default)
+            : $scriptProperties['includeTVs'] . ',' . $resolveTvName($default);
     }
 }
 
 $scriptProperties['disableConditions'] = true;
 if ($row = $pdoFetch->getObject($class, $where, $scriptProperties)) {
     foreach ($row as $k => $v) {
-        if (strtolower($k) == $field && $v != '') {
+        if (strtolower($k) == $fieldLower && $v != '') {
             $output = $v;
             break;
         }
@@ -159,7 +181,7 @@ if ($row = $pdoFetch->getObject($class, $where, $scriptProperties)) {
 
     if (empty($output) && !empty($default)) {
         foreach ($row as $k => $v) {
-            if (strtolower($k) == $default && $v != '') {
+            if (strtolower($k) == $defaultLower && $v != '') {
                 $output = $v;
                 break;
             }
