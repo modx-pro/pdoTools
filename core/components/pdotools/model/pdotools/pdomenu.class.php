@@ -253,10 +253,12 @@ class pdoMenu
         $row_id = !empty($this->pdoTools->config['useWeblinkUrl']) && isset($row['content']) && $row['content'] !== '' && !empty($row['class_key']) && $row['class_key'] == 'modWebLink' && is_numeric(trim($row['content'], '[]~ '))
             ? (int)trim($row['content'], '[]~ ')
             : $row['id'];
-        if ($this->isHere($row_id) && !empty($this->pdoTools->config['hereClass'])) {
+        $isSelfRow = $row_id == $this->pdoTools->config['hereId']
+            || (isset($row['id']) && $row['id'] == $this->pdoTools->config['hereId']);
+        if (($this->isHere($row_id) || (isset($row['id']) && $this->isHere($row['id']))) && !empty($this->pdoTools->config['hereClass'])) {
             $classes[] = $this->pdoTools->config['hereClass'];
         }
-        if ($row_id == $this->pdoTools->config['hereId'] && !empty($this->pdoTools->config['selfClass'])) {
+        if ($isSelfRow && !empty($this->pdoTools->config['selfClass'])) {
             $classes[] = $this->pdoTools->config['selfClass'];
         }
         if (!empty($row['class_key']) && $row['class_key'] == 'modWebLink' && !empty($this->pdoTools->config['webLinkClass'])) {
@@ -279,15 +281,17 @@ class pdoMenu
         $row_id = !empty($this->pdoTools->config['useWeblinkUrl']) && !empty($row['class_key']) && isset($row['content']) && $row['content'] !== '' && $row['class_key'] == 'modWebLink' && is_numeric(trim($row['content'], '[]~ '))
             ? (int)trim($row['content'], '[]~ ')
             : $row['id'];
+        $isSelfRow = $row_id == $this->pdoTools->config['hereId']
+            || (isset($row['id']) && $row['id'] == $this->pdoTools->config['hereId']);
         if ($row['level'] == 1 && !empty($this->pdoTools->config['tplStart']) && !empty($this->pdoTools->config['displayStart'])) {
             $tpl = 'tplStart';
-        } elseif ($row['children'] && $row_id == $this->pdoTools->config['hereId'] && !empty($this->pdoTools->config['tplParentRowHere'])) {
+        } elseif ($row['children'] && $isSelfRow && !empty($this->pdoTools->config['tplParentRowHere'])) {
             $tpl = 'tplParentRowHere';
-        } elseif ($row['level'] > 1 && $row_id == $this->pdoTools->config['hereId'] && !empty($this->pdoTools->config['tplInnerHere'])) {
+        } elseif ($row['level'] > 1 && $isSelfRow && !empty($this->pdoTools->config['tplInnerHere'])) {
             $tpl = 'tplInnerHere';
-        } elseif ($row_id == $this->pdoTools->config['hereId'] && !empty($this->pdoTools->config['tplHere'])) {
+        } elseif ($isSelfRow && !empty($this->pdoTools->config['tplHere'])) {
             $tpl = 'tplHere';
-        } elseif ($row['children'] && $this->isHere($row_id) && !empty($this->pdoTools->config['tplParentRowActive'])) {
+        } elseif ($row['children'] && ($this->isHere($row_id) || (isset($row['id']) && $this->isHere($row['id']))) && !empty($this->pdoTools->config['tplParentRowActive'])) {
             $tpl = 'tplParentRowActive';
         } elseif ($row['children'] && (empty($row['template']) || strpos($row['link_attributes'], 'category') != false) && !empty($this->pdoTools->config['tplCategoryFolder'])) {
             $tpl = 'tplCategoryFolder';
