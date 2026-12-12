@@ -3,6 +3,10 @@
 $properties = array();
 
 $tmp = array(
+    'returnIds' => array(
+        'type' => 'combo-boolean',
+        'value' => false,
+    ),
     // debug
     'showLog' => array(
         'type' => 'combo-boolean',

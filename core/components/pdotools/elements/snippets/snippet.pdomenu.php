@@ -136,9 +136,39 @@ if ($pdoClass = $modx->loadClass($fqn, $path, false, true)) {
 }
 $pdoMenu->pdoTools->addTime('pdoTools loaded');
 
+$returnMode = isset($return) && is_scalar($return) ? strtolower(trim((string)$return)) : '';
+if (!empty($returnIds)) {
+    $returnMode = 'ids';
+}
+if ($returnMode === 'sql') {
+    // SQL mode only builds the query (pdoFetch::run() does not execute
+    // it for return=sql), so skip the tree fetch below entirely.
+    $previousReturn = isset($pdoMenu->pdoTools->config['return']) ? $pdoMenu->pdoTools->config['return'] : null;
+    $pdoMenu->pdoTools->config['return'] = 'sql';
+    try {
+        $output = $pdoMenu->pdoTools->run();
+    } finally {
+        if ($previousReturn === null) {
+            unset($pdoMenu->pdoTools->config['return']);
+        } else {
+            $pdoMenu->pdoTools->config['return'] = $previousReturn;
+        }
+    }
+    if (!empty($toPlaceholder)) {
+        $modx->setPlaceholder($toPlaceholder, $output);
+    } else {
+        return $output;
+    }
+    return;
+}
+
 $cache = !empty($cache) || (!$modx->user->id && !empty($cacheAnonymous));
 if (empty($scriptProperties['cache_key'])) {
-    $scriptProperties['cache_key'] = 'pdomenu/' . sha1(serialize($scriptProperties));
+    // The tree does not depend on the return mode; exclude it so all
+    // modes share one cache entry.
+    $cacheProperties = $scriptProperties;
+    unset($cacheProperties['return'], $cacheProperties['returnIds']);
+    $scriptProperties['cache_key'] = 'pdomenu/' . sha1(serialize($cacheProperties));
 }
 
 $output = '';
@@ -165,14 +195,42 @@ if (empty($tree)) {
         $pdoMenu->pdoTools->setCache($tree, $scriptProperties);
     }
 }
-if (isset($return) && $return === 'data') {
+if ($returnMode === 'data') {
     return $tree;
 }
-if (!empty($tree)) {
+if (in_array($returnMode, array('ids', 'json', 'serialize'), true)) {
+    if ($returnMode === 'ids') {
+        $ids = array();
+        $seenIds = array();
+        $collectIds = function ($nodes) use (&$collectIds, &$ids, &$seenIds) {
+            foreach ((array)$nodes as $node) {
+                if (!empty($node['id'])) {
+                    if (isset($seenIds[$node['id']])) {
+                        continue;
+                    }
+                    $seenIds[$node['id']] = true;
+                    $ids[] = $node['id'];
+                }
+                if (!empty($node['children']) && is_array($node['children'])) {
+                    $collectIds($node['children']);
+                }
+            }
+        };
+        $collectIds($tree);
+        $output = implode(',', $ids);
+    } elseif ($returnMode === 'json') {
+        $flags = defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0;
+        $output = (string)json_encode($tree, $flags);
+    } else {
+        $output = serialize($tree);
+    }
+} elseif (!empty($tree)) {
     $output = $pdoMenu->templateTree($tree);
 }
 
-if ($modx->user->hasSessionContext('mgr') && !empty($showLog)) {
+if ($modx->user->hasSessionContext('mgr') && !empty($showLog)
+    && !in_array($returnMode, array('ids', 'json', 'serialize', 'sql'), true)
+) {
     $output .= '<pre class="pdoMenuLog">' . print_r($pdoMenu->pdoTools->getTime(), 1) . '</pre>';
 }
 
