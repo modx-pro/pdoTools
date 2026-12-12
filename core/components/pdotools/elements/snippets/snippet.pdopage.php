@@ -209,6 +209,26 @@ if (empty($data)) {
     }
 }
 
+if ($isAjax) {
+    // In append modes (button/scroll) the JS appends this output to the
+    // previous page, so it needs the separator at the page boundary too.
+    $ajaxMode = isset($scriptProperties['ajaxMode']) ? $scriptProperties['ajaxMode'] : '';
+    $currentPage = isset($data[$pageVarKey]) ? (int)$data[$pageVarKey] : (int)$page;
+    if ($currentPage > 1
+        && is_string($ajaxMode) && in_array($ajaxMode, array('button', 'scroll'), true)
+        && isset($data['output']) && is_string($data['output']) && trim($data['output']) !== ''
+    ) {
+        $separator = isset($scriptProperties['outputSeparator']) && is_scalar($scriptProperties['outputSeparator'])
+            ? (string)$scriptProperties['outputSeparator']
+            : (isset($pdoPage->pdoTools->config['outputSeparator']) && is_scalar($pdoPage->pdoTools->config['outputSeparator'])
+                ? (string)$pdoPage->pdoTools->config['outputSeparator']
+                : "\n");
+        if ($separator !== '') {
+            $data['output'] = $separator . $data['output'];
+        }
+    }
+}
+
 if ($modx->user->hasSessionContext('mgr') && !empty($showLog)) {
     $data['output'] .= '<pre class="pdoPageLog">' . print_r($pdoPage->pdoTools->getTime(), 1) . '</pre>';
 }
