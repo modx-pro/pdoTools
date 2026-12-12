@@ -466,6 +466,7 @@ class pdoFetch extends pdoTools
         }
 
         $fields = $this->modx->getFields($this->config['class']);
+        $fieldsLower = array_change_key_case($fields, CASE_LOWER);
         $sorts = $this->replaceTVCondition($tmp);
         foreach ($sorts as $sortby => $sortdir) {
             if (preg_match_all('#`TV(.*?)`#', $sortby, $matches)) {
@@ -493,6 +494,66 @@ class pdoFetch extends pdoTools
                 }
             } elseif (array_key_exists($sortby, $fields)) {
                 $sortby = $this->config['class'] . '.' . $sortby;
+            } else {
+                // A simple sort field of the main class that does not exist
+                // (e.g. the default `publishedon` sortby on a non-resource
+                // class) would only break the query with an SQL error.
+                // Fall back to the primary key instead. Left untouched:
+                // fields of other classes, unqualified fields when joins
+                // are present (may belong to a join) and unqualified select
+                // aliases (may be computed columns of a custom &select).
+                if (trim((string)$this->pk) !== '') {
+                    $hasJoins = !empty($this->query->query['from']['joins']);
+                    $aliasesLower = array();
+                    $selectSources = array(
+                        isset($this->config['select']) ? $this->config['select'] : null,
+                        isset($this->query->query['columns']) ? $this->query->query['columns'] : null,
+                    );
+                    while (!empty($selectSources)) {
+                        $selectSource = array_pop($selectSources);
+                        if (is_array($selectSource)) {
+                            foreach ($selectSource as $selectKey => $selectValue) {
+                                if (is_string($selectKey) && preg_match('/^[A-Za-z_][\w]*$/', $selectKey)) {
+                                    $aliasesLower[strtolower($selectKey)] = true;
+                                }
+                                $selectSources[] = $selectValue;
+                            }
+                        } elseif (is_string($selectSource)
+                            && preg_match_all('/\bAS\s+`?([A-Za-z_][\w]*)`?/i', $selectSource, $aliasMatches)
+                        ) {
+                            foreach ($aliasMatches[1] as $alias) {
+                                $aliasesLower[strtolower($alias)] = true;
+                            }
+                        }
+                    }
+                    $fallbackSortby = '';
+                    foreach (explode(',', $this->pk) as $pkField) {
+                        $fallbackSortby .= ($fallbackSortby !== '' ? ',' : '') . $this->config['class'] . '.' . trim($pkField);
+                    }
+                    $parts = explode(',', $sortby);
+                    foreach ($parts as &$part) {
+                        $candidate = trim(str_replace('`', '', $part));
+                        $fieldClass = null;
+                        $fieldName = null;
+                        if (preg_match('/^([A-Za-z_][\w]*)\.([A-Za-z_][\w]*)(?:\s+(?:ASC|DESC))?$/i', $candidate, $matches)) {
+                            $fieldClass = $matches[1];
+                            $fieldName = $matches[2];
+                        } elseif (preg_match('/^([A-Za-z_][\w]*)(?:\s+(?:ASC|DESC))?$/i', $candidate, $matches)) {
+                            $fieldName = $matches[1];
+                        }
+                        if ($fieldName !== null && !array_key_exists(strtolower($fieldName), $fieldsLower)) {
+                            $isMainClassField = $fieldClass === null
+                                ? !$hasJoins && !isset($aliasesLower[strtolower($fieldName)])
+                                : strtolower($fieldClass) === strtolower($this->config['class']);
+                            if ($isMainClassField) {
+                                $this->addTime('Sort field <b>' . $part . '</b> not found in class <b>' . $this->config['class'] . '</b>, sorted by <b>' . $this->pk . '</b> instead');
+                                $part = $fallbackSortby;
+                            }
+                        }
+                    }
+                    unset($part);
+                    $sortby = implode(',', $parts);
+                }
             }
             // Escaping of columns names
             $tmp = explode(',', $sortby);
