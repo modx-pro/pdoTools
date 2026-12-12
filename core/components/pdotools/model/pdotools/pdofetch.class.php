@@ -60,12 +60,7 @@ class pdoFetch extends pdoTools
         $this->pk = is_array($pk)
             ? implode(',', $pk)
             : $pk;
-        if (!isset($this->config['idx']) || !is_numeric($this->config['idx'])) {
-            $this->config['idx'] = 1;
-        }
-        $this->idx = !empty($this->config['offset'])
-            ? (int)$this->config['offset'] + $this->config['idx']
-            : (int)$this->config['idx'];
+        $this->idx = $this->getStartIdx();
     }
 
 
