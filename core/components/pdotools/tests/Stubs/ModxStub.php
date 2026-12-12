@@ -56,6 +56,11 @@ if (!class_exists('modX', false)) {
         {
             self::$logs[] = array($level, $message);
         }
+
+        public function quote($string)
+        {
+            return "'" . str_replace("'", "''", (string)$string) . "'";
+        }
     }
 }
 

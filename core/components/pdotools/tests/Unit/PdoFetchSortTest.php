@@ -39,6 +39,11 @@ class PdoFetchSortTest extends TestCase
             public function log($level, $message)
             {
             }
+
+            public function quote($string)
+            {
+                return "'" . str_replace("'", "''", (string)$string) . "'";
+            }
         };
     }
 
@@ -125,5 +130,109 @@ class PdoFetchSortTest extends TestCase
     {
         $columns = $this->sortColumns(array('class' => 'modResource', 'sortby' => ''));
         $this->assertSame(array('modResource.id'), $columns);
+    }
+
+    /**
+     * @param mixed $where
+     * @return \pdoFetch
+     */
+    protected function makeFetchWithTvFilters($where)
+    {
+        return $this->makePdoFetch(array(
+            'class' => 'modResource',
+            'where' => $where,
+            'tvFilters' => 'color==red',
+            'tvFiltersAndDelimiter' => ',',
+            'tvFiltersOrDelimiter' => '||',
+        ), $this->makeQuery(), 'id', $this->makeModxStub());
+    }
+
+    public function testAddTvFiltersPreservesArrayWhere()
+    {
+        $fetch = $this->makeFetchWithTvFilters(array('pagetitle:LIKE' => '%Alpha%'));
+        $fetch->addTVFilters();
+
+        $this->assertSame(
+            array('pagetitle:LIKE' => '%Alpha%', "color LIKE 'red'"),
+            $fetch->config['where']
+        );
+    }
+
+    public function testAddTvFiltersPreservesStringJsonWhere()
+    {
+        $fetch = $this->makeFetchWithTvFilters('{"pagetitle:LIKE":"%Alpha%"}');
+        $fetch->addTVFilters();
+
+        $this->assertSame(
+            array('pagetitle:LIKE' => '%Alpha%', "color LIKE 'red'"),
+            $fetch->config['where']
+        );
+    }
+
+    public function testAddTvFiltersPreservesRawStringWhere()
+    {
+        $fetch = $this->makeFetchWithTvFilters("pagetitle LIKE '%Alpha%'");
+        $fetch->addTVFilters();
+
+        $this->assertSame(
+            array("pagetitle LIKE '%Alpha%'", "color LIKE 'red'"),
+            $fetch->config['where']
+        );
+    }
+
+    public function testAddTvFiltersPreservesJsonArrayStringWhere()
+    {
+        $fetch = $this->makeFetchWithTvFilters('[{"pagetitle:LIKE":"%Alpha%"}]');
+        $fetch->addTVFilters();
+
+        $this->assertSame(
+            array(array('pagetitle:LIKE' => '%Alpha%'), "color LIKE 'red'"),
+            $fetch->config['where']
+        );
+    }
+
+    public function testAddTvFiltersPreservesNestedOrWhere()
+    {
+        $where = array('OR' => array('pagetitle:LIKE' => '%Alpha%', 'menuindex' => 2));
+        $fetch = $this->makeFetchWithTvFilters($where);
+        $fetch->addTVFilters();
+
+        $this->assertSame($where + array("color LIKE 'red'"), $fetch->config['where']);
+        $this->assertSame('color', $fetch->config['includeTVs']);
+    }
+
+    public function testAddTvFiltersWithEmptyWhereOnlyAddsTvCondition()
+    {
+        $fetch = $this->makeFetchWithTvFilters('');
+        $fetch->addTVFilters();
+
+        $this->assertSame(array("color LIKE 'red'"), $fetch->config['where']);
+    }
+
+    public function testAddTvFiltersOrDelimiterWithWhere()
+    {
+        $fetch = $this->makePdoFetch(array(
+            'class' => 'modResource',
+            'where' => array('pagetitle:LIKE' => '%Alpha%'),
+            'tvFilters' => 'color==red||size==xl',
+            'tvFiltersAndDelimiter' => ',',
+            'tvFiltersOrDelimiter' => '||',
+        ), $this->makeQuery(), 'id', $this->makeModxStub());
+        $fetch->addTVFilters();
+
+        $this->assertSame('%Alpha%', $fetch->config['where']['pagetitle:LIKE']);
+        $this->assertSame("((color LIKE 'red') OR (size LIKE 'xl'))", $fetch->config['where'][0]);
+        $this->assertSame('color,size', $fetch->config['includeTVs']);
+    }
+
+    public function testAddTvFiltersIsIdempotent()
+    {
+        $fetch = $this->makeFetchWithTvFilters(array('pagetitle:LIKE' => '%Alpha%'));
+        $fetch->addTVFilters();
+        $first = $fetch->config['where'];
+        $fetch->addTVFilters();
+
+        $this->assertSame($first, $fetch->config['where']);
+        $this->assertSame('color', $fetch->config['includeTVs']);
     }
 }
