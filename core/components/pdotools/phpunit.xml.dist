@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/9.6/phpunit.xsd"
+    bootstrap="tests/bootstrap.php"
+    colors="true"
+    cacheResultFile=".phpunit.cache/test-results"
+    convertDeprecationsToExceptions="false"
+    convertWarningsToExceptions="true"
+         beStrictAboutOutputDuringTests="false"
+         failOnRisky="false"
+         failOnWarning="true">
+    <testsuites>
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Integration">
+            <directory>tests/Integration</directory>
+        </testsuite>
+    </testsuites>
+    <coverage processUncoveredFiles="true">
+        <include>
+            <directory suffix=".php">model</directory>
+            <directory suffix=".php">elements</directory>
+        </include>
+    </coverage>
+    <php>
+        <ini name="error_reporting" value="24575"/>
+        <ini name="display_errors" value="1"/>
+    </php>
+</phpunit>

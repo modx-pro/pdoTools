@@ -61,6 +61,9 @@ jobs:
         working-directory: core/components/pdotools
         run: composer install --no-dev --no-interaction --prefer-dist
 
+      - name: Strip tests from package tree
+        run: PDOTOOLS_STRIP_TESTS=1 php _build/build.prepare.php
+
       - name: Download MODX 2.8.8-pl
         run: |
           curl -fsSL -o modx.zip https://modx.s3.amazonaws.com/releases/2.8.8/modx-2.8.8-pl.zip
