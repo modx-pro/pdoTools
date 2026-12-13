@@ -32,6 +32,11 @@ if (isset($parents) && $parents === '') {
     $scriptProperties['parents'] = $modx->resource->id;
 }
 $scriptProperties['return'] = 'data';
+// Total is needed for the totalVar placeholder in standalone calls (#442);
+// an explicit &setTotal=0 still opts out.
+if (!isset($scriptProperties['setTotal']) || $scriptProperties['setTotal'] === '') {
+    $scriptProperties['setTotal'] = true;
+}
 /** @var pdoFetch $pdoFetch */
 $fqn = $modx->getOption('pdoFetch.class', null, 'pdotools.pdofetch', true);
 $path = $modx->getOption('pdofetch_class_path', null, MODX_CORE_PATH . 'components/pdotools/model/', true);

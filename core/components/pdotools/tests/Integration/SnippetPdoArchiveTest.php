@@ -43,4 +43,53 @@ class SnippetPdoArchiveTest extends ModxTestCase
         // placeholder instead of being substituted with its value.
         $this->assertStringContainsString('[[+dateFormat]]', $output);
     }
+
+    /**
+     * A standalone call with &totalVar must set that placeholder (#442):
+     * the snippet enables setTotal internally unless opted out.
+     */
+    public function testTotalVarSetInStandaloneCall()
+    {
+        $parent = $this->createDocument(array(
+            'pagetitle' => '__test442_parent',
+            'alias' => '__test442-parent',
+            'parent' => 0,
+        ));
+        foreach (array('2024-01-15 10:00:00', '2023-06-20 10:00:00') as $index => $createdon) {
+            $this->createDocument(array(
+                'pagetitle' => '__test442_child' . $index,
+                'alias' => '__test442-child' . $index,
+                'parent' => (int)$parent->get('id'),
+                'createdon' => $createdon,
+            ));
+        }
+        $this->refreshModx();
+
+        $this->runSnippet('pdoArchive', array(
+            'parents' => (int)$parent->get('id'),
+            'totalVar' => 'archiveTotal442',
+            'cache' => 0,
+        ));
+        $this->assertSame('2', (string)$this->modx()->getPlaceholder('archiveTotal442'));
+
+        // With a limit the total still counts every archive item.
+        $this->modx()->setPlaceholder('archiveTotal442', '');
+        $this->runSnippet('pdoArchive', array(
+            'parents' => (int)$parent->get('id'),
+            'totalVar' => 'archiveTotal442',
+            'limit' => 1,
+            'cache' => 0,
+        ));
+        $this->assertSame('2', (string)$this->modx()->getPlaceholder('archiveTotal442'));
+
+        // Explicit opt-out keeps the placeholder unset.
+        $this->modx()->setPlaceholder('archiveTotal442', '');
+        $this->runSnippet('pdoArchive', array(
+            'parents' => (int)$parent->get('id'),
+            'totalVar' => 'archiveTotal442',
+            'setTotal' => 0,
+            'cache' => 0,
+        ));
+        $this->assertSame('', (string)$this->modx()->getPlaceholder('archiveTotal442'));
+    }
 }
