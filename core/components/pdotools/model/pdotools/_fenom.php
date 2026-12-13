@@ -434,6 +434,11 @@ class FenomX extends Fenom
             return $output;
         };
 
+        // Note: a '!' prefix on $name does not defer execution to the
+        // uncacheable pass and does not make the output uncacheable
+        // across requests; within one request it only skips the
+        // element-output cache. See the warning logged once per
+        // process by pdoTools::_loadElement().
         $this->_modifiers['snippet'] = function ($name, $params = array()) use ($pdo) {
             $pdo->debugParserModifier($name, 'snippet', $params);
             $result = $pdo->runSnippet($name, $params);

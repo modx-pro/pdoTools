@@ -31,6 +31,8 @@ class pdoTools
     public $fenom;
     private $tags = array();
     public $ignores = array();
+    /** @var boolean $warnedBangPrefix Whether the '!' prefix warning was already logged in this process */
+    private static $warnedBangPrefix = false;
 
 
     /**
@@ -363,6 +365,12 @@ class pdoTools
 
     /**
      * Process and return the output from a snippet
+     *
+     * Note: a leading '!' in $name only skips the in-request
+     * element-output cache; it does not defer execution to the
+     * uncacheable pass, and the output is still page-cached on
+     * cacheable resources (a warning is logged once per process,
+     * see _loadElement()).
      *
      * @param string $name The name of the snippet.
      * @param array $properties An associative array of properties to pass them as snippet parameters.
@@ -863,6 +871,18 @@ class pdoTools
         if (strpos($cache_name, '!') === 0) {
             $cache_name = substr($cache_name, 1);
             $cacheable = false;
+            if (!self::$warnedBangPrefix
+                && $cache_name !== '' && $cache_name[0] !== '!'
+                && !$this->modx->getParser()->isProcessingUncacheable()
+                && (empty($this->modx->resource) || !empty($this->modx->resource->cacheable))
+            ) {
+                self::$warnedBangPrefix = true;
+                // LOG_LEVEL_ERROR on purpose: the default log_level=1
+                // filters out warnings, which would restore the silent
+                // no-op this warning exists to prevent.
+                $safeCacheName = str_replace(array("\r", "\n"), ' ', $cache_name);
+                $this->modx->log(modX::LOG_LEVEL_ERROR, "[pdoTools] The '!' prefix in element call \"{$safeCacheName}\" does not defer execution to the uncacheable pass, so on cacheable resources the output is still page-cached. Use [[!...]] tags or a cacheable=0 resource for uncacheable output.");
+            }
         } else {
             $cacheable = true;
         }
