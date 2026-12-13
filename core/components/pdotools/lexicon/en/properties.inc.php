@@ -174,6 +174,7 @@ $_lang['pdotools_prop_frontend_css'] = 'Link on css styles for loading by the sn
 $_lang['pdotools_prop_setMeta'] = 'Registration of meta tags with links to previous and next page.';
 
 $_lang['pdotools_prop_title_limit'] = 'The limit of a query for parents of the resource.';
+$_lang['pdotools_prop_total'] = 'Total number of items for pagination in pdoTitle (overrides the total placeholder).';
 $_lang['pdotools_prop_title_cache'] = 'Enable cache of resource parents for the page title.';
 $_lang['pdotools_prop_title_outputSeparator'] = 'String to separate elements in the page title.';
 $_lang['pdotools_prop_registerJs'] = 'Insert to page the javascript variables for support &ajaxMode of snippet pdoPage.';

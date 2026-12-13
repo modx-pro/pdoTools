@@ -17,7 +17,7 @@ if (empty($tplPages)) {
     $tplPages = '@INLINE [[%pdopage_page]] [[+page]] [[%pdopage_from]] [[+pageCount]]';
 }
 if (empty($tplSearch)) {
-    $tplSearch = '@INLINE «[[+mse2_query]]»';
+    $tplSearch = '@INLINE «[[+' . $queryVarKey . ']]»';
 }
 if (empty($minQuery)) {
     $minQuery = 3;
@@ -57,18 +57,38 @@ if (empty($pagetitle)) {
 
 // Add search request if exists
 if (!empty($_GET[$queryVarKey]) && strlen($_GET[$queryVarKey]) >= $minQuery && !empty($tplSearch)) {
+    $searchValue = $modx->stripTags($_GET[$queryVarKey]);
     $pagetitle .= ' ' . $pdoTools->getChunk($tplSearch, [
-            $queryVarKey => $modx->stripTags($_GET[$queryVarKey]),
+            $queryVarKey => $searchValue,
+            'query' => $searchValue,
+            // Legacy placeholder kept for custom tplSearch templates.
+            'mse2_query' => $searchValue,
         ]);
 }
 $title[] = $pagetitle;
 
 // Add pagination if exists
 if (!empty($_GET[$pageVarKey]) && !empty($tplPages)) {
+    $totalPlaceholder = !empty($totalVar) ? $totalVar : 'total';
+    $total = max(0, !empty($total) ? (int)$total : (int)$modx->getPlaceholder($totalPlaceholder, 0));
+    $limit = max(0, !empty($limit) ? (int)$limit : 3);
+    $offset = max(0, !empty($offset) ? (int)$offset : 0);
+    $pageCountPlaceholder = $modx->getPlaceholder(!empty($pageCountVar) ? $pageCountVar : 'pageCount', null);
+    $pageCount = is_numeric($pageCountPlaceholder)
+        ? max(0, (int)$pageCountPlaceholder)
+        : ($limit > 0 && $total > 0 ? (int)ceil(max(0, $total - $offset) / $limit) : 0);
     $title[] = $pdoTools->getChunk($tplPages, [
         'page' => (int)$_GET[$pageVarKey],
+        'total' => $total,
+        'limit' => $limit,
+        'offset' => $offset,
+        'pageCount' => $pageCount,
     ]);
 }
+
+// Pagination-only properties must not leak into the pdoCrumbs call
+// below (its own limit/offset semantics differ).
+unset($scriptProperties['total'], $scriptProperties['offset'], $scriptProperties['totalVar'], $scriptProperties['pageCountVar']);
 
 // Add parents
 $cacheKey = $resource->getCacheKey() . '/' . $cacheKey;
