@@ -187,12 +187,16 @@ if ($modx->user->hasSessionContext('mgr') && !empty($showLog)) {
 }
 
 if ($return === 'data') {
+    // toPlaceholder and toSeparatePlaceholders work independently: both
+    // are honoured when given together.
+    if (!empty($toPlaceholder)) {
+        $modx->setPlaceholder($toPlaceholder, $output);
+    }
     if (!empty($toSeparatePlaceholders)) {
         $output['log'] = $log;
         $modx->setPlaceholders($output, $toSeparatePlaceholders);
-    } elseif (!empty($toPlaceholder)) {
-        $modx->setPlaceholder($toPlaceholder, $output);
-    } else {
+    }
+    if (empty($toPlaceholder) && empty($toSeparatePlaceholders)) {
         return $output;
     }
 
@@ -216,25 +220,27 @@ if ($return === 'json') {
 
 // Separate placeholders only make sense for the chunked array form;
 // string modes (json/serialize/sql/ids) are final values as-is.
-if (!empty($toSeparatePlaceholders) && $return === 'chunks') {
-    $output['log'] = $log;
-    $modx->setPlaceholders($output, $toSeparatePlaceholders);
-} else {
-    // json/serialize/sql/ids are final string forms: no wrapping, no log suffix.
-    if ($return === 'chunks') {
-        if (!empty($rows) || !empty($wrapIfEmpty)) {
-            $output = !empty($tplWrapper)
-                ? $pdoFetch->getChunk($tplWrapper, $output, $fastMode)
-                : $pdoFetch->getChunk('', $output);
-            $output .= $log;
-        } else {
-            $output = $log;
-        }
-    }
-
-    if (!empty($toPlaceholder)) {
-        $modx->setPlaceholder($toPlaceholder, $output);
+// toPlaceholder and toSeparatePlaceholders work independently: both
+// are honoured when given together.
+$wholeOutput = $output;
+if ($return === 'chunks' && (empty($toSeparatePlaceholders) || !empty($toPlaceholder))) {
+    if (!empty($rows) || !empty($wrapIfEmpty)) {
+        $wholeOutput = !empty($tplWrapper)
+            ? $pdoFetch->getChunk($tplWrapper, $output, $fastMode)
+            : $pdoFetch->getChunk('', $output);
+        $wholeOutput .= $log;
     } else {
-        return $output;
+        $wholeOutput = $log;
     }
+}
+
+if (!empty($toSeparatePlaceholders) && $return === 'chunks') {
+    $separate = $output;
+    $separate['log'] = $log;
+    $modx->setPlaceholders($separate, $toSeparatePlaceholders);
+}
+if (!empty($toPlaceholder)) {
+    $modx->setPlaceholder($toPlaceholder, $wholeOutput);
+} elseif (empty($toSeparatePlaceholders) || $return !== 'chunks') {
+    return $wholeOutput;
 }
