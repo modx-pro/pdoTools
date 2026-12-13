@@ -7,11 +7,19 @@ use ModxPro\PdoTools\Tests\TestCase;
 class TvFiltersBareValueTest extends TestCase
 {
     /**
+     * @param string $tableName
      * @return object
      */
-    protected function makeModxStub()
+    protected function makeModxStub($tableName = '`modx_site_tmplvar_contentvalues`')
     {
-        return new class {
+        return new class($tableName) {
+            private $tableName;
+
+            public function __construct($tableName)
+            {
+                $this->tableName = $tableName;
+            }
+
             public function log($level, $message)
             {
             }
@@ -23,23 +31,24 @@ class TvFiltersBareValueTest extends TestCase
 
             public function getTableName($class)
             {
-                return '`modx_site_tmplvar_contentvalues`';
+                return $class === 'modTemplateVarResource' ? $this->tableName : '';
             }
         };
     }
 
     /**
      * @param string $tvFilters
+     * @param string $tableName
      * @return \pdoFetch
      */
-    protected function makeFetch($tvFilters)
+    protected function makeFetch($tvFilters, $tableName = '`modx_site_tmplvar_contentvalues`')
     {
         return $this->makePdoFetch(array(
             'class' => 'modResource',
             'tvFilters' => $tvFilters,
             'tvFiltersAndDelimiter' => ',',
             'tvFiltersOrDelimiter' => '||',
-        ), $this->makeQuery(), 'id', $this->makeModxStub());
+        ), $this->makeQuery(), 'id', $this->makeModxStub($tableName));
     }
 
     public function testBareValueBuildsExistsCondition()
@@ -112,8 +121,25 @@ class TvFiltersBareValueTest extends TestCase
         $fetch = $this->makeFetch('red||');
         $fetch->addTVFilters();
 
-        $this->assertCount(1, $fetch->config['where']);
-        $this->assertStringContainsString('EXISTS', $fetch->config['where'][0]);
+        $this->assertSame(array(
+            "EXISTS (SELECT 1 FROM `modx_site_tmplvar_contentvalues` `tvf` WHERE `tvf`.`contentid` = `modResource`.`id` AND `tvf`.`value` LIKE 'red')",
+        ), $fetch->config['where']);
+    }
+
+    public function testEmptyTableNameSkipsBareValue()
+    {
+        $fetch = $this->makeFetch('red', '');
+        $fetch->addTVFilters();
+
+        $this->assertSame(array(), $fetch->config['where']);
+    }
+
+    public function testValueContainingOperatorIsKeptWhole()
+    {
+        $fetch = $this->makeFetch('color==a==b');
+        $fetch->addTVFilters();
+
+        $this->assertSame(array("color LIKE 'a==b'"), $fetch->config['where']);
     }
 
     public function testLeadingOperatorSegmentIsBare()
