@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#423] [pdoMenu] Wrapper placeholders no longer render an empty `class=""` attribute when no outer/inner class is configured: `[[+classes]]` is empty like in rows, so default templates produce clean `<ul>` tags.
 - [#422] [pdoMenu] `&countChildren` now counts all descendants instead of stopping at MODX's default depth of 10, which silently undercounted deeper trees.
 - [#416] [pdoArchive] The fallback that collects additional placeholders now reads the properties of pdoArchive itself instead of pdoResources, so archive-only properties are no longer leaked into rows as placeholders on direct includes.
 - [#415] [pdoTitle] The pagination chunk now receives `total`, `limit`, `offset` and `pageCount` (`pageCount` is taken from the pdoPage placeholder when set, otherwise computed as in pdoPage; `total` comes from the `&total` property or the `totalVar` placeholder), so the default `tplPages` renders "page X from Y" instead of a dead `[[+pageCount]]`. Pagination-only properties are stripped before the internal pdoCrumbs call. The default `tplSearch` now uses the configured query variable instead of the hardcoded `mse2_query` placeholder (kept as an alias for custom templates).

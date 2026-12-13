@@ -107,7 +107,7 @@ class pdoMenu
             $pls = $this->addWayFinderPlaceholders(
                 array(
                     'wrapper' => $output,
-                    'classes' => ' class="' . $this->pdoTools->config['outerClass'] . '"',
+                    'classes' => !empty($this->pdoTools->config['outerClass']) ? ' class="' . $this->pdoTools->config['outerClass'] . '"' : '',
                     'classNames' => $this->pdoTools->config['outerClass'],
                     'classnames' => $this->pdoTools->config['outerClass'],
                     'level' => $this->level,
@@ -172,7 +172,7 @@ class pdoMenu
         if (!empty($children)) {
             $pls = $this->addWayFinderPlaceholders(array(
                 'wrapper' => $children,
-                'classes' => ' class="' . $this->pdoTools->config['innerClass'] . '"',
+                'classes' => !empty($this->pdoTools->config['innerClass']) ? ' class="' . $this->pdoTools->config['innerClass'] . '"' : '',
                 'classNames' => $this->pdoTools->config['innerClass'],
                 'classnames' => $this->pdoTools->config['innerClass'],
                 'level' => $this->level,
