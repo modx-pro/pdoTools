@@ -14,6 +14,8 @@ class pdoFetch extends pdoTools
     protected $query;
     /** @var array $aliases Array with aliases of classes */
     public $aliases;
+    /** @var boolean $warnedPrepareTvAll Whether the prepareTVs/processTVs=1 without includeTVs case was already logged in this process */
+    private static $warnedPrepareTvAll = false;
 
 
     /**
@@ -1133,6 +1135,44 @@ class pdoFetch extends pdoTools
                 $this->config['includeTVs'] = $includeTVs = implode(',', $merged);
             }
         }
+        // Named prepareTVs/processTVs imply those TVs must be joined,
+        // like sortbyTV below (#449). "=1" means "all included TVs" per
+        // the lexicon, so with nothing included it cannot prepare
+        // anything: warn once instead of silently doing nothing.
+        $namedPrepareTvs = array();
+        $wantsAllPrepareTvs = false;
+        foreach (array('prepareTVs', 'processTVs') as $prepareParam) {
+            $prepareRaw = isset($this->config[$prepareParam]) ? $this->config[$prepareParam] : '';
+            if (is_array($prepareRaw)) {
+                $prepareRaw = implode(',', array_map('strval', $prepareRaw));
+                $this->config[$prepareParam] = $prepareRaw;
+            }
+            $prepareValue = is_scalar($prepareRaw) ? trim((string)$prepareRaw) : '';
+            if (is_numeric($prepareValue) && $prepareValue == 1 && strpos($prepareValue, ',') === false) {
+                $wantsAllPrepareTvs = true;
+            } elseif ($prepareValue !== '') {
+                $namedPrepareTvs = array_merge($namedPrepareTvs,
+                    array_values(array_filter(array_map('trim', explode(',', $prepareValue)))));
+            }
+        }
+        if (!empty($namedPrepareTvs)) {
+            $currentTvs = empty($includeTVs) || is_numeric($includeTVs)
+                ? array()
+                : array_map('trim', explode(',', (string)$includeTVs));
+            $mergedTvs = array_filter(array_unique(array_merge($currentTvs, $namedPrepareTvs)), function ($tv) {
+                return $tv !== '';
+            });
+            $includeTVs = implode(',', array_values($mergedTvs));
+            $this->config['includeTVs'] = $includeTVs;
+        }
+        if ($wantsAllPrepareTvs && empty($includeTVs)) {
+            $this->addTime('prepareTVs/processTVs=1 requested without includeTVs: nothing prepared');
+            if (!self::$warnedPrepareTvAll) {
+                self::$warnedPrepareTvAll = true;
+                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] prepareTVs/processTVs=1 without includeTVs: no TVs are prepared. Specify includeTVs to prepare TVs.');
+            }
+        }
+
         if (!empty($this->config['sortbyTV'])) {
             $includeTVs .= empty($includeTVs)
                 ? $this->config['sortbyTV']

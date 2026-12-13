@@ -136,6 +136,24 @@ class SnippetPdoFieldTest extends ModxTestCase
     }
 
     /**
+     * A named prepareTVs list without includeTVs must auto-include
+     * those TVs (#449), otherwise the fields are absent from rows.
+     */
+    public function testNamedPrepareTVsAutoIncludes()
+    {
+        $rows = $this->runSnippet('pdoResources', array(
+            'parents' => 0,
+            'where' => array('id' => $this->targetId),
+            'prepareTVs' => 'tileImage395x',
+            'return' => 'data',
+        ));
+
+        $this->assertIsArray($rows);
+        $this->assertCount(1, $rows);
+        $this->assertArrayHasKey('tv.tileImage395x', $rows[0]);
+    }
+
+    /**
      * includeTVList together with includeTVs must union both lists
      * instead of silently dropping the alias values (#414).
      */
