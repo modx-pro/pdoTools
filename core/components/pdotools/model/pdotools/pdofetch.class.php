@@ -1078,6 +1078,16 @@ class pdoFetch extends pdoTools
      */
     public function supportsCategoryMemberExists($where = array())
     {
+        $class = !empty($this->config['class']) ? $this->config['class'] : 'modResource';
+        if (!is_a($class, 'msProduct', true)
+            || empty($this->modx->classMap['modResource'])
+            || !in_array('msCategory', $this->modx->classMap['modResource'])
+            || !empty($this->config['disableMS2'])
+            || !empty($this->config['disableConditions'])
+        ) {
+            return false;
+        }
+
         return !$this->hasCategoryMemberParentCondition($where);
     }
 
@@ -1090,14 +1100,20 @@ class pdoFetch extends pdoTools
      */
     protected function hasCategoryMemberParentCondition($where)
     {
+        // Mirror the parent detection in additionalConditions() exactly
+        // (same key shapes, one nesting level, same raw-string rule), so
+        // the capability answer matches what the core will actually do.
+        $class = !empty($this->config['class']) ? $this->config['class'] : 'modResource';
         foreach ((array)$where as $key => $value) {
-            if (!is_numeric($key) && preg_match('/(?:^|\.)parent(?::|$)/i', (string)$key)) {
+            if (!is_numeric($key) && strpos($key, 'parent') === 0 || strpos($key, $class . '.parent') !== false) {
                 return true;
-            }
-            if (is_array($value) && $this->hasCategoryMemberParentCondition($value)) {
-                return true;
-            }
-            if (is_numeric($key) && is_string($value) && preg_match('/\bparent\b/i', $value)) {
+            } elseif (is_numeric($key) && is_array($value)) {
+                foreach ($value as $key2 => $value2) {
+                    if (strpos($key2, 'parent') === 0 || strpos($key2, $class . '.parent') !== false) {
+                        return true;
+                    }
+                }
+            } elseif (is_numeric($key) && is_string($value) && strpos($value, $class) !== false && preg_match('/\bparent\b/i', $value)) {
                 return true;
             }
         }
@@ -1279,12 +1295,12 @@ class pdoFetch extends pdoTools
                         }
                         // Support of miniShop2 categories via SQL EXISTS
                         $isProduct = (
-                            (is_a($class, 'msProduct', true) || is_a($class, 'MiniShop3\\Model\\msProduct', true)) &&
+                            is_a($class, 'msProduct', true) &&
                             in_array('msCategory', $this->modx->classMap['modResource']) &&
                             empty($this->config['disableMS2'])
                         );
                         $memberTable = $isProduct ? $this->modx->getTableName('msCategoryMember') : '';
-                        $targetAlias = $class;
+                        $targetAlias = str_replace('`', '``', $class);
 
                         // Add parent to conditions
                         if (!empty($parents_in)) {
