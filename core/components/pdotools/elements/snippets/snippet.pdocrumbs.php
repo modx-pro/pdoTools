@@ -214,7 +214,7 @@ if (!empty($toSeparatePlaceholders)) {
     $modx->setPlaceholders($output, $toSeparatePlaceholders);
 } else {
     $output = implode($outputSeparator, $output);
-    if ($pdoFetch->idx >= $limit && !empty($tplMax) && !empty($output)) {
+    if (count(array_unique($ids)) > $limit && !empty($tplMax) && !empty($output)) {
         $output = ($direction == 'ltr')
             ? $pdoFetch->getChunk($tplMax, array(), $fastMode) . $output
             : $output . $pdoFetch->getChunk($tplMax, array(), $fastMode);

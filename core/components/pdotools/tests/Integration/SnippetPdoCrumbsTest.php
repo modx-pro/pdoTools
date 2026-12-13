@@ -114,6 +114,34 @@ class SnippetPdoCrumbsTest extends ModxTestCase
         $this->assertStringContainsString('__test426_leaf', $output);
     }
 
+    /**
+     * tplMax must appear only when the chain is longer than limit
+     * (#425): a chain of exactly limit items stays untruncated.
+     */
+    public function testTplMaxThreshold()
+    {
+        // Chain is root > mid > leaf (3 items).
+        $atLimit = (string)$this->runSnippet('pdoCrumbs', array(
+            'limit' => 3,
+            'tplMax' => '@INLINE MAXMARK;',
+        ));
+        $this->assertStringNotContainsString('MAXMARK;', $atLimit);
+
+        $overLimit = (string)$this->runSnippet('pdoCrumbs', array(
+            'limit' => 2,
+            'tplMax' => '@INLINE MAXMARK;',
+        ));
+        $this->assertStringContainsString('MAXMARK;', $overLimit);
+
+        // Duplicate parents must not inflate the count past the limit.
+        $duplicated = (string)$this->runSnippet('pdoCrumbs', array(
+            'limit' => 3,
+            'tplMax' => '@INLINE MAXMARK;',
+            'parents' => $this->ids['root'] . ',' . $this->ids['root'] . ',' . $this->ids['mid'],
+        ));
+        $this->assertStringNotContainsString('MAXMARK;', $duplicated);
+    }
+
     public function testParentsAsArrayStillWorks()
     {
         $output = (string)$this->runSnippet('pdoCrumbs', array(

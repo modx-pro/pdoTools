@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#425] [pdoCrumbs] The `tplMax` marker now appears only when the chain is actually longer than `&limit` (compared against the distinct ancestor count in `$ids`), instead of one item earlier due to the 1-based fetch index.
 - [#424] [pdoPage] Debug timings no longer leak into ajax JSON responses: with `&showLog` in ajax mode neither pdoPage's own log nor the element snippet's log is appended to the output sent to the connector.
 - [#423] [pdoMenu] Wrapper placeholders no longer render an empty `class=""` attribute when no outer/inner class is configured: `[[+classes]]` is empty like in rows, so default templates produce clean `<ul>` tags.
 - [#422] [pdoMenu] `&countChildren` now counts all descendants instead of stopping at MODX's default depth of 10, which silently undercounted deeper trees.
