@@ -134,4 +134,47 @@ class SnippetPdoFieldTest extends ModxTestCase
             'Name column collation was not restored'
         );
     }
+
+    /**
+     * &ultimate without &top/&topLevel must climb to the root ancestor
+     * instead of being silently ignored (#438).
+     */
+    public function testUltimateWithoutTopClimbsToRoot()
+    {
+        $root = $this->createDocument(array(
+            'pagetitle' => '__test438_root',
+            'alias' => '__test438-root',
+            'parent' => 0,
+        ));
+        $mid = $this->createDocument(array(
+            'pagetitle' => '__test438_mid',
+            'alias' => '__test438-mid',
+            'parent' => (int)$root->get('id'),
+        ));
+        $leaf = $this->createDocument(array(
+            'pagetitle' => '__test438_leaf',
+            'alias' => '__test438-leaf',
+            'parent' => (int)$mid->get('id'),
+        ));
+        $this->refreshModx();
+
+        $leafId = (int)$leaf->get('id');
+        $this->assertSame('__test438_root', (string)$this->runSnippet('pdoField', array(
+            'id' => $leafId,
+            'field' => 'pagetitle',
+            'ultimate' => 1,
+        )));
+        // With an explicit top ancestor, ultimate stops at its child.
+        $this->assertSame('__test438_mid', (string)$this->runSnippet('pdoField', array(
+            'id' => $leafId,
+            'field' => 'pagetitle',
+            'ultimate' => 1,
+            'top' => (int)$root->get('id'),
+        )));
+        // Without ultimate the own field is returned.
+        $this->assertSame('__test438_leaf', (string)$this->runSnippet('pdoField', array(
+            'id' => $leafId,
+            'field' => 'pagetitle',
+        )));
+    }
 }
