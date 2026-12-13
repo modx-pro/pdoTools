@@ -101,6 +101,15 @@ class SnippetPdoNeighborsTest extends ModxTestCase
         $this->assertStringContainsString('__test435_one', $output);
     }
 
+    public function testParentsAsArray()
+    {
+        // Programmatic callers pass parents as an array; this used to
+        // reach explode() in pdoFetch and TypeError on PHP 8 (#436).
+        $output = (string)$this->neighbors(array('parents' => array($this->ids['parent'])));
+        $this->assertStringContainsString('__test435_one', $output);
+        $this->assertStringContainsString('__test435_three', $output);
+    }
+
     public function testSerializeReturn()
     {
         $decoded = unserialize((string)$this->neighbors(array('return' => 'serialize')));

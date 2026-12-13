@@ -98,4 +98,20 @@ class SnippetPdoFetchParentsTest extends ModxTestCase
             ))
         );
     }
+
+    public function testParentsAsArray()
+    {
+        // Programmatic callers pass parents as an array; this used to
+        // reach explode() in pdoFetch and TypeError on PHP 8 (#436).
+        $this->assertSame(
+            '__test_parents_a1,__test_parents_a2',
+            $this->resources(array('parents' => array($this->ids['rootA'])))
+        );
+
+        // Negative element in array form.
+        $this->assertSame(
+            '__test_parents_b1,__test_parents_root_a,__test_parents_root_b',
+            $this->resources(array('parents' => array('-' . $this->ids['rootA'])))
+        );
+    }
 }

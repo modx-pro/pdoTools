@@ -1255,7 +1255,11 @@ class pdoFetch extends pdoTools
                     break;
                 case 'parents':
                     if (!empty($value)) {
-                        $parents = array_map('trim', explode(',', $value));
+                        $parents = array();
+                        foreach ((array)$value as $parentValue) {
+                            $parents = array_merge($parents, explode(',', trim((string)$parentValue)));
+                        }
+                        $parents = array_map('trim', $parents);
                         $parents_in = $parents_out = array();
                         foreach ($parents as $v) {
                             if (!is_numeric($v)) {
