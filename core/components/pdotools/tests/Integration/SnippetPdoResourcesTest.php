@@ -103,6 +103,37 @@ class SnippetPdoResourcesTest extends ModxTestCase
     }
 
     /**
+     * Content '0' is a valid chunk body (#447): parseChunk must return
+     * it instead of the properties dump used for empty/missing chunks.
+     */
+    public function testParseChunkZeroContent()
+    {
+        $this->createChunk('__test447_zero', '0');
+        $tools = new \pdotools($this->modx(), array());
+
+        $this->assertSame('0', $tools->parseChunk('@INLINE 0', array('x' => 1)));
+        $this->assertSame('0', $tools->parseChunk('__test447_zero', array('x' => 1)));
+        // Genuinely empty content still dumps the properties (escaped).
+        $this->assertStringContainsString('&#91;x&#93;', $tools->parseChunk('@INLINE ', array('x' => 1)));
+
+        $file = MODX_CORE_PATH . 'elements/chunks/__test447_zero.tpl';
+        $createdDir = false;
+        if (!is_dir(dirname($file))) {
+            $createdDir = mkdir(dirname($file), 0777, true);
+        }
+        file_put_contents($file, '0');
+        try {
+            $this->assertSame('0', $tools->parseChunk('@FILE chunks/__test447_zero.tpl', array('x' => 1)));
+            $this->assertSame('0', $tools->getChunk('@FILE chunks/__test447_zero.tpl'));
+        } finally {
+            unlink($file);
+            if ($createdDir) {
+                rmdir(dirname($file));
+            }
+        }
+    }
+
+    /**
      * In data mode toPlaceholder must receive the rows array instead of
      * the snippet returning it directly (#431).
      */

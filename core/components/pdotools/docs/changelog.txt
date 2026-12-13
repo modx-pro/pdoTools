@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#447] [pdoTools] A chunk with content `0` is no longer treated as empty: `parseChunk()` checks for an absent/empty-string content instead of `empty()`, and `@FILE` elements are created for file contents of `0` too (the previous truthiness check dropped them, dumping properties instead).
 - [#446] [pdoTools] `addTime($message, 0)` now records a real zero delta instead of silently replacing it with the auto-measured interval; only an absent or non-numeric delta triggers auto-measurement.
 - [#445] [pdoTools] `getTime()` is now idempotent: the Total time/Memory usage summary rows are appended to the returned copy instead of mutating the timings log, so repeated reads (or reads between runs) no longer accumulate duplicate summary lines.
 - [#444] [pdoFetch] An empty `&includeContent` now also strips the `content` field from data-like results (`data`/`json`/`serialize`/`ids`), not only from the select list. Previously content leaked into row data whenever `&useWeblinkUrl` was on (the pdoArchive default), so `&includeContent=0` could not exclude it. Weblink rows keep their content, which link building needs.
