@@ -55,6 +55,10 @@ $tmp = array(
         'value' => false,
     ),
 
+    'disableMS2' => array(
+        'type' => 'combo-boolean',
+        'value' => false,
+    ),
 );
 
 foreach ($tmp as $k => $v) {

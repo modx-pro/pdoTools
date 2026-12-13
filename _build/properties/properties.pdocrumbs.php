@@ -168,6 +168,14 @@ $tmp = array(
         'value' => true,
     ),
 
+    'setTotal' => array(
+        'type' => 'combo-boolean',
+        'value' => false,
+    ),
+    'disableMS2' => array(
+        'type' => 'combo-boolean',
+        'value' => false,
+    ),
 );
 
 foreach ($tmp as $k => $v) {

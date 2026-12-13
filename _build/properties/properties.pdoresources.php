@@ -42,10 +42,11 @@ $tmp = array(
     'sortdirTV' => array(
         'type' => 'list',
         'options' => array(
+            array('text' => 'Default (inherit &sortdir)', 'value' => ''),
             array('text' => 'ASC', 'value' => 'ASC'),
             array('text' => 'DESC', 'value' => 'DESC'),
         ),
-        'value' => 'ASC',
+        'value' => '',
     ),
     'limit' => array(
         'type' => 'numberfield',
@@ -223,6 +224,26 @@ $tmp = array(
         'value' => false,
     ),
 
+    'setTotal' => array(
+        'type' => 'textfield',
+        'value' => '',
+    ),
+    'disableMS2' => array(
+        'type' => 'combo-boolean',
+        'value' => false,
+    ),
+    'return' => array(
+        'type' => 'list',
+        'value' => 'chunks',
+        'options' => array(
+            array('text' => 'Chunks', 'value' => 'chunks'),
+            array('text' => 'Data', 'value' => 'data'),
+            array('text' => 'JSON', 'value' => 'json'),
+            array('text' => 'Serialize', 'value' => 'serialize'),
+            array('text' => 'IDs', 'value' => 'ids'),
+            array('text' => 'SQL', 'value' => 'sql'),
+        ),
+    ),
 );
 
 foreach ($tmp as $k => $v) {

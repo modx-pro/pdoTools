@@ -13,6 +13,11 @@ $return = strtolower((string)$return);
 if (isset($scriptProperties['return'])) {
     $scriptProperties['return'] = $return;
 }
+// Total is needed for the totalVar placeholder in standalone calls (#413,
+// like #442 in pdoArchive); an explicit &setTotal=0 still opts out.
+if (!isset($scriptProperties['setTotal']) || $scriptProperties['setTotal'] === '') {
+    $scriptProperties['setTotal'] = true;
+}
 
 // Adding extra parameters into special place so we can put them in a results
 /** @var modSnippet $snippet */

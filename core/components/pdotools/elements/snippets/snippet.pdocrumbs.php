@@ -23,7 +23,7 @@ if (empty($direction)) {
 if ($outputSeparator == '&nbsp;&rarr;&nbsp;' && $direction == 'rtl') {
     $outputSeparator = '&nbsp;&larr;&nbsp;';
 }
-if ($limit == '') {
+if (empty($limit)) {
     $limit = 10;
 }
 

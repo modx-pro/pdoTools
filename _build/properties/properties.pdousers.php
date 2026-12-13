@@ -145,6 +145,26 @@ $tmp = array(
         'value' => '',
     ),
 
+    'setTotal' => array(
+        'type' => 'combo-boolean',
+        'value' => false,
+    ),
+    'disableMS2' => array(
+        'type' => 'combo-boolean',
+        'value' => false,
+    ),
+    'return' => array(
+        'type' => 'list',
+        'value' => 'chunks',
+        'options' => array(
+            array('text' => 'Chunks', 'value' => 'chunks'),
+            array('text' => 'Data', 'value' => 'data'),
+            array('text' => 'JSON', 'value' => 'json'),
+            array('text' => 'Serialize', 'value' => 'serialize'),
+            array('text' => 'IDs', 'value' => 'ids'),
+            array('text' => 'SQL', 'value' => 'sql'),
+        ),
+    ),
 );
 
 foreach ($tmp as $k => $v) {
