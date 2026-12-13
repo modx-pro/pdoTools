@@ -87,7 +87,11 @@ foreach ($tmp as $k => $p) {
             }
         }
 
+        $foundNames = [];
+        $lookupFailed = false;
         if (!empty($fetch_in) || !empty($fetch_out)) {
+            $fetchInLower = array_map('strtolower', $fetch_in);
+            $fetchOutLower = array_map('strtolower', $fetch_out);
             $q = $modx->newQuery($p['class'], [$p['name'] . ':IN' => array_merge($fetch_in, $fetch_out)]);
             $q->select('id,' . $p['name']);
             $tstart = microtime(true);
@@ -95,13 +99,35 @@ foreach ($tmp as $k => $p) {
                 $modx->queryTime += microtime(true) - $tstart;
                 $modx->executedQueries++;
                 while ($row = $q->stmt->fetch(PDO::FETCH_ASSOC)) {
-                    if (in_array($row[$p['name']], $fetch_in)) {
+                    $rowNameLower = strtolower((string)$row[$p['name']]);
+                    $foundNames[] = $rowNameLower;
+                    if (in_array($rowNameLower, $fetchInLower)) {
                         ${$k . '_in'}[] = $row['id'];
                     }
-                    if (in_array($row[$p['name']], $fetch_out)) {
+                    if (in_array($rowNameLower, $fetchOutLower)) {
                         ${$k . '_out'}[] = $row['id'];
                     }
                 }
+            } else {
+                $lookupFailed = true;
+            }
+        }
+        $unresolvedNames = [];
+        foreach (array_merge($fetch_in, $fetch_out) as $fetchName) {
+            if (!in_array(strtolower((string)$fetchName), $foundNames, true) && !in_array($fetchName, $unresolvedNames, true)) {
+                $unresolvedNames[] = $fetchName;
+            }
+        }
+        if (!empty($unresolvedNames)) {
+            $safeNames = str_replace(array("\r", "\n"), ' ', implode(',', $unresolvedNames));
+            $message = $lookupFailed
+                ? '[pdoTools] pdoUsers: could not resolve names in &' . $k . ': '
+                : '[pdoTools] pdoUsers: unknown name(s) in &' . $k . ': ';
+            $modx->log(modX::LOG_LEVEL_ERROR, $message . $safeNames);
+            if (!empty($fetch_in) && empty(${$k . '_in'})) {
+                // A positive filter that matched nothing must not silently
+                // turn into "no filter": force an empty result.
+                $where[$alias . '.id:IN'] = [0];
             }
         }
 

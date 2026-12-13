@@ -134,4 +134,45 @@ class SnippetPdoUsersGroupsTest extends ModxTestCase
         $this->assertStringNotContainsString('__test427_u3;', $output);
         $this->assertStringContainsString('__test427_u4;', $output);
     }
+
+    public function testUnknownGroupNameReturnsEmpty()
+    {
+        $output = $this->users(array('groups' => '__test427_no_such_group'));
+        $this->assertStringNotContainsString('__test427_u', $output);
+    }
+
+    public function testUnknownUserNameReturnsEmpty()
+    {
+        $output = $this->users(array('users' => '__test427_no_such_user'));
+        $this->assertStringNotContainsString('__test427_u', $output);
+    }
+
+    public function testUnknownRoleNameReturnsEmpty()
+    {
+        $output = $this->users(array('roles' => '__test427_no_such_role'));
+        $this->assertStringNotContainsString('__test427_u', $output);
+    }
+
+    public function testMixedKnownAndUnknownGroupNames()
+    {
+        $output = $this->users(array('groups' => '__test427_g1,__test427_no_such_group'));
+        $this->assertStringContainsString('__test427_u1;', $output);
+        $this->assertStringContainsString('__test427_u2;', $output);
+        $this->assertStringNotContainsString('__test427_u3;', $output);
+        $this->assertStringNotContainsString('__test427_u4;', $output);
+    }
+
+    public function testGroupNameCaseVariantResolves()
+    {
+        $output = $this->users(array('groups' => '__TEST427_G1'));
+        $this->assertStringContainsString('__test427_u1;', $output);
+        $this->assertStringContainsString('__test427_u2;', $output);
+        $this->assertStringNotContainsString('__test427_u3;', $output);
+    }
+
+    public function testUnknownNegativeNameExcludesNobody()
+    {
+        $output = $this->users(array('groups' => '-__test427_no_such_group'));
+        $this->assertStringContainsString('__test427_u4;', $output);
+    }
 }
