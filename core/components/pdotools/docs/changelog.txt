@@ -5,6 +5,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [2.14.1-pl] - 2026-12-13
+
 ### Added
 
 - [#357] [Fenom] Added the `{cache}` block tag for memoizing rendered fragments in the MODX cache under a global `fenomcache/`-prefixed key: the cache name must be a plain string literal without path separators or `..` segments, `lifetime` defaults to `0` (no expiry), and fragments must not contain user-specific data.
@@ -69,11 +71,6 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - [#368] [pdoFetch] Fixed broken queries when the sort field does not exist on the selected class (e.g. the default `publishedon` with a non-resource `&class`): sorting falls back to the primary key instead of an SQL error.
 - [#354] [pdoPage] Fixed the missing `outputSeparator` between ajax-loaded pages: append-mode (`button`/`scroll`) output on pages > 1 now starts with the separator.
 - [#299] [pdoTools] Fixed `&first` handling: `first` now sets the starting index of `[[+idx]]` (and the default `last` is `count + first - 1`) instead of only selecting `tplFirst`; an explicit `&idx` still takes precedence.
-
-## [2.14.1-pl] - 2026-09-01
-
-### Fixed
-
 - [#318] [pdoPage] Fixed duplicate base_url in canonical, prev, and next link URLs when link_tag_scheme is abs.
 
 ## [2.14.0-pl] - 2026-09-01
