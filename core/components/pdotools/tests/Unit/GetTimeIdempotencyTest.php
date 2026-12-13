@@ -42,4 +42,27 @@ class GetTimeIdempotencyTest extends TestCase
         $messages = array_column($third, 'message');
         $this->assertSame('later', $messages[count($messages) - 3]);
     }
+
+    /**
+     * An explicit zero delta must be recorded as zero, not replaced by
+     * the auto-measured interval (#446).
+     */
+    public function testExplicitZeroDeltaIsKept()
+    {
+        $tools = $this->makePdoTools();
+        $tools->addTime('preset', 0.001);
+        usleep(20000);
+        $tools->addTime('zero', 0);
+        $tools->addTime('auto');
+
+        $timings = $tools->getTime(false);
+        $byMessage = array();
+        foreach ($timings as $entry) {
+            $byMessage[$entry['message']] = $entry['time'];
+        }
+
+        $this->assertSame('0.0010000', $byMessage['preset']);
+        $this->assertSame('0.0000000', $byMessage['zero']);
+        $this->assertGreaterThan(0, (float)$byMessage['auto']);
+    }
 }
