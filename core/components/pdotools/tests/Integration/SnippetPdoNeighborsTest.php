@@ -131,6 +131,42 @@ class SnippetPdoNeighborsTest extends ModxTestCase
         $this->assertStringContainsString('__test435_one', $decoded['prev']);
     }
 
+    /**
+     * limit=0 means unlimited neighbours per side, as everywhere else
+     * in pdoTools (#433), not the historical silent fallback to 1.
+     */
+    public function testLimitZeroMeansUnlimited()
+    {
+        $parent = $this->createDocument(array(
+            'pagetitle' => '__test433_parent',
+            'alias' => '__test433-parent',
+            'parent' => 0,
+        ));
+        $childIds = array();
+        foreach (array('c1', 'c2', 'c3', 'c4', 'c5') as $index => $suffix) {
+            $doc = $this->createDocument(array(
+                'pagetitle' => '__test433_' . $suffix,
+                'alias' => '__test433-' . $suffix,
+                'parent' => (int)$parent->get('id'),
+                'menuindex' => $index + 1,
+            ));
+            $childIds[$suffix] = (int)$doc->get('id');
+        }
+        $this->refreshModx();
+
+        $data = $this->runSnippet('pdoNeighbors', array(
+            'id' => $childIds['c3'],
+            'limit' => 0,
+            'return' => 'data',
+        ));
+
+        $this->assertIsArray($data);
+        $this->assertCount(2, $data['prev']);
+        $this->assertCount(2, $data['next']);
+        $this->assertSame($childIds['c1'], (int)$data['prev'][0]['id']);
+        $this->assertSame($childIds['c5'], (int)$data['next'][1]['id']);
+    }
+
     public function testBothToPlaceholderAndSeparatePlaceholders()
     {
         $returned = $this->neighbors(array(
