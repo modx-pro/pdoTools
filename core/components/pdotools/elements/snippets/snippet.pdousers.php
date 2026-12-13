@@ -16,14 +16,28 @@ if ($pdoClass = $modx->loadClass($fqn, $path, false, true)) {
 }
 $pdoFetch->addTime('pdoTools loaded');
 
-$class = 'modUser';
+$class = isset($scriptProperties['class']) ? trim((string)$scriptProperties['class']) : 'modUser';
+if ($class === '') {
+    $class = 'modUser';
+}
+if ($class !== 'modUser' && (!is_a($class, 'modUser', true) || empty($modx->getFieldMeta($class)))) {
+    $safeClass = str_replace(array("\r", "\n"), ' ', $class);
+    $modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] pdoUsers: class "' . $safeClass . '" is not a mapped modUser subclass, falling back to modUser');
+    $class = 'modUser';
+}
+unset($scriptProperties['class']);
+// Canonicalize the class name and take the alias xPDOQuery uses, so raw
+// SQL fragments and select keys match even for case-variant &class values.
+$pdoUsersQuery = $modx->newQuery($class);
+$class = $pdoUsersQuery->getClass() ?: $class;
+$alias = $pdoUsersQuery->getAlias() ?: $class;
 $profile = 'modUserProfile';
 $member = 'modUserGroupMember';
 
 // Start building "Where" expression
 $where = [];
 if (empty($showInactive)) {
-    $where[$class . '.active'] = 1;
+    $where[$alias . '.active'] = 1;
 }
 if (empty($showBlocked)) {
     $where[$profile . '.blocked'] = 0;
@@ -31,7 +45,7 @@ if (empty($showBlocked)) {
 
 // Add users profiles and groups
 $innerJoin = [
-    $profile => ['alias' => $profile, 'on' => "$class.id = $profile.internalKey"],
+    $profile => ['alias' => $profile, 'on' => "$alias.id = $profile.internalKey"],
 ];
 
 // Filter by users, groups and roles
@@ -39,7 +53,7 @@ $tmp = [
     'users' => [
         'class' => $class,
         'name' => 'username',
-        'join' => $class . '.id',
+        'join' => $alias . '.id',
     ],
     'groups' => [
         'class' => 'modUserGroup',
@@ -99,13 +113,13 @@ foreach ($tmp as $k => $p) {
 }
 
 if (!empty($groups_in) || !empty($groups_out) || !empty($roles_in) || !empty($roles_out)) {
-    $innerJoin[$member] = ['alias' => $member, 'on' => "$class.id = $member.member"];
+    $innerJoin[$member] = ['alias' => $member, 'on' => "$alias.id = $member.member"];
 }
 
 // Fields to select
 $select = [
     $profile => implode(',', array_diff(array_keys($modx->getFieldMeta($profile)), ['sessionid'])),
-    $class => implode(',', array_diff(array_keys($modx->getFieldMeta($class)), ['password', 'cachepwd', 'salt', 'session_stale', 'remote_key', 'remote_data', 'hash_class'])),
+    $class => implode(',', array_diff(array_keys($modx->getFieldMeta($class)), pdotools::SENSITIVE_USER_FIELDS)),
 ];
 
 // Add custom parameters
@@ -128,16 +142,21 @@ $default = [
     'innerJoin' => json_encode($innerJoin),
     'where' => json_encode($where),
     'select' => json_encode($select),
-    'groupby' => $class . '.id',
-    'sortby' => $class . '.id',
+    'groupby' => $alias . '.id',
+    'sortby' => $alias . '.id',
     'sortdir' => 'ASC',
     'fastMode' => false,
     'return' => $return,
     'disableConditions' => true,
 ];
 
-if (!empty($users_in) && (empty($scriptProperties['sortby']) || $scriptProperties['sortby'] == $class . '.id')) {
-    $scriptProperties['sortby'] = "find_in_set(`$class`.`id`,'" . implode(',', $users_in) . "')";
+// The registered default sortby is "modUser.id"; normalize it (and the
+// subclass form) to the actual FROM alias for custom classes.
+if (!empty($scriptProperties['sortby']) && in_array($scriptProperties['sortby'], array('modUser.id', $class . '.id'), true)) {
+    $scriptProperties['sortby'] = $alias . '.id';
+}
+if (!empty($users_in) && (empty($scriptProperties['sortby']) || $scriptProperties['sortby'] == $alias . '.id' || $scriptProperties['sortby'] == 'modUser.id' || $scriptProperties['sortby'] == $class . '.id')) {
+    $scriptProperties['sortby'] = "find_in_set(`$alias`.`id`,'" . implode(',', $users_in) . "')";
     $scriptProperties['sortdir'] = '';
 }
 

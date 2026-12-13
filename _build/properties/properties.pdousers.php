@@ -3,6 +3,10 @@
 $properties = array();
 
 $tmp = array(
+    'class' => array(
+        'type' => 'textfield',
+        'value' => 'modUser',
+    ),
     'tpl' => array(
         'type' => 'textfield',
         'value' => '',
