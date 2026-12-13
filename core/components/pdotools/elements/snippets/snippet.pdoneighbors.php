@@ -34,7 +34,10 @@ if (!$resource) {
 $params = $scriptProperties;
 $params['select'] = 'id';
 $params['limit'] = 0;
-if (!empty($parents) && is_string($parents)) {
+if (!empty($parents) && (is_string($parents) || is_array($parents))) {
+    if (is_array($parents)) {
+        $parents = implode(',', $parents);
+    }
     $parents = array_map('trim', explode(',', $parents));
     if (!in_array($resource->parent, $parents)) {
         $parents[] = $resource->parent;
