@@ -66,6 +66,7 @@ $tmp = [
         'join' => $member . '.role',
     ],
 ];
+$excludeUserIds = [];
 foreach ($tmp as $k => $p) {
     if (!empty($$k)) {
         $$k = array_map('trim', explode(',', $$k));
@@ -79,7 +80,7 @@ foreach ($tmp as $k => $p) {
                 }
             } else {
                 if ($v[0] == '-') {
-                    $fetch_out[] = $v;
+                    $fetch_out[] = substr($v, 1);
                 } else {
                     $fetch_in[] = $v;
                 }
@@ -96,7 +97,8 @@ foreach ($tmp as $k => $p) {
                 while ($row = $q->stmt->fetch(PDO::FETCH_ASSOC)) {
                     if (in_array($row[$p['name']], $fetch_in)) {
                         ${$k . '_in'}[] = $row['id'];
-                    } else {
+                    }
+                    if (in_array($row[$p['name']], $fetch_out)) {
                         ${$k . '_out'}[] = $row['id'];
                     }
                 }
@@ -106,14 +108,39 @@ foreach ($tmp as $k => $p) {
         if (!empty(${$k . '_in'})) {
             $where[$p['join'] . ':IN'] = ${$k . '_in'};
         }
-        if (!empty(${$k . '_out'})) {
+        if (!empty(${$k . '_out'}) && $k === 'users') {
             $where[$p['join'] . ':NOT IN'] = ${$k . '_out'};
+        }
+        if (!empty(${$k . '_out'}) && $k !== 'users') {
+            // A minus on groups/roles excludes the users, not the
+            // membership row: collect member ids of the excluded
+            // groups/roles and exclude those users below.
+            $memberField = substr($p['join'], strpos($p['join'], '.') + 1);
+            $q = $modx->newQuery($member, [$memberField . ':IN' => ${$k . '_out'}]);
+            $q->select('member');
+            $tstart = microtime(true);
+            if ($q->prepare() && $q->stmt->execute()) {
+                $modx->queryTime += microtime(true) - $tstart;
+                $modx->executedQueries++;
+                while ($row = $q->stmt->fetch(PDO::FETCH_ASSOC)) {
+                    $excludeUserIds[] = $row['member'];
+                }
+            }
         }
     }
 }
 
-if (!empty($groups_in) || !empty($groups_out) || !empty($roles_in) || !empty($roles_out)) {
+// The membership join is only needed for positive group/role filters;
+// exclusions are applied by user id above and must not drop users
+// without any membership.
+if (!empty($groups_in) || !empty($roles_in)) {
     $innerJoin[$member] = ['alias' => $member, 'on' => "$alias.id = $member.member"];
+}
+if (!empty($excludeUserIds)) {
+    // Merge with any &users exclusions already set on the same key.
+    $excludeKey = $alias . '.id:NOT IN';
+    $existing = isset($where[$excludeKey]) ? (array)$where[$excludeKey] : array();
+    $where[$excludeKey] = array_values(array_unique(array_merge($existing, $excludeUserIds)));
 }
 
 // Fields to select
