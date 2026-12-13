@@ -56,8 +56,13 @@ if (empty($pagetitle)) {
 }
 
 // Add search request if exists
-if (!empty($_GET[$queryVarKey]) && strlen($_GET[$queryVarKey]) >= $minQuery && !empty($tplSearch)) {
-    $searchValue = $modx->stripTags($_GET[$queryVarKey]);
+$searchQuery = !empty($_GET[$queryVarKey]) ? $_GET[$queryVarKey] : '';
+$charset = $modx->getOption('modx_charset', null, 'UTF-8') ?: 'UTF-8';
+$searchLength = function_exists('mb_strlen')
+    ? mb_strlen($searchQuery, $charset)
+    : strlen($searchQuery);
+if ($searchQuery !== '' && $searchLength >= $minQuery && !empty($tplSearch)) {
+    $searchValue = $modx->stripTags($searchQuery);
     $pagetitle .= ' ' . $pdoTools->getChunk($tplSearch, [
             $queryVarKey => $searchValue,
             'query' => $searchValue,
