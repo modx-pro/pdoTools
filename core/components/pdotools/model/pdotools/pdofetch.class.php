@@ -104,6 +104,22 @@ class pdoFetch extends pdoTools
                 $this->addTime('Rows fetched');
                 $rows = $this->checkPermissions($rows);
                 $rows = $this->cleanSensitiveUserFields($rows);
+                // An empty includeContent must also drop the column from
+                // data-like results, not only from the select list: with
+                // useWeblinkUrl on it is selected for link building but
+                // must not leak into data/json output (#444).
+                $returnMode = strtolower((string)($this->config['return'] ?? ''));
+                if (isset($this->config['includeContent']) && empty($this->config['includeContent'])
+                    && !in_array($returnMode, array('', 'chunks', 'tpl'), true)
+                ) {
+                    foreach ($rows as $rowKey => $row) {
+                        // Weblink rows keep content: link building below
+                        // (and in snippets) resolves the target from it.
+                        if (is_array($row) && (!isset($row['class_key']) || $row['class_key'] !== 'modWebLink')) {
+                            unset($rows[$rowKey]['content']);
+                        }
+                    }
+                }
                 $this->count = count($rows);
 
                 if (strtolower($this->config['return']) == 'ids') {
