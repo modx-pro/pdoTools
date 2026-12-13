@@ -83,7 +83,7 @@ $_lang['pdotools_prop_loadModels'] = 'Kommaseparierte Liste von zusätzlichen Ko
 $_lang['pdotools_prop_direction'] = 'Textrichtung oder Breadcrumbs-Sortierung: von links nach rechts (ltr) oder von rechts nach links (rtl), z.B. für arabischen Text.';
 $_lang['pdotools_prop_id'] = 'ID der Ressource.';
 $_lang['pdotools_prop_field'] = 'Feld der Ressource.';
-$_lang['pdotools_prop_top'] = 'Wählt das Elternelement der angegebenen "&id" auf der Ebene "&top".';  // von der Ressource aus gesehen nach oben?
+$_lang['pdotools_prop_top'] = 'Wählt das Elternelement der angegebenen "&id" auf der Ebene "&top". Mit &ultimate stoppt ein Wert, der eine echte Vorfahren-ID ist, unterhalb dieses Vorfahren; jeder andere Wert wird wie ohne &ultimate als Anzahl der Schritte nach oben behandelt (sofern nicht zusätzlich &topLevel angegeben ist, das den Aufstieg weiterhin steuert).';
 $_lang['pdotools_prop_topLevel'] = 'Wählt das Elternelement der angegebenen "&id" auf der Ebene "&topLevel" vom Ursprung des Kontexts aus gesehen (im Ressourcen-Baum).';
 
 $_lang['pdotools_prop_forceXML'] = 'Erzwingt die Ausgabe der Seite im XML-Format.';

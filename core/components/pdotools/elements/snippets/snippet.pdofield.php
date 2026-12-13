@@ -82,18 +82,38 @@ if ($isResource && $id && ($top || $topLevel || !empty($ultimate))) {
     // UltimateParent logic
     // https://github.com/splittingred/UltimateParent/blob/develop/core/components/ultimateparent/snippet.ultimateparent.php
     elseif ($id != $top) {
-        $pid = $id;
-        $pids = $modx->getParentIds($id, 10, ['context' => $context]);
-        if (!$topLevel || count($pids) >= $topLevel) {
-            while ($parentIds = $modx->getParentIds($id, 1, ['context' => $context])) {
-                $pid = array_pop($parentIds);
-                if ($pid == $top) {
+        // In this branch &top historically means an ancestor id boundary,
+        // while everywhere else it is a step count (#439). Keep the
+        // boundary meaning only when the value really is an ancestor id;
+        // otherwise treat it as steps, exactly like the non-ultimate branch.
+        $ancestorIds = $top > 0
+            ? $modx->getParentIds($id, 1000000, ['context' => $context])
+            : array();
+        $topIsAncestorId = $top > 0 && in_array($top, $ancestorIds);
+        if (!$topIsAncestorId && empty($topLevel)) {
+            $pid = $id;
+            $steps = $top > 0 ? $top : PHP_INT_MAX;
+            for ($i = 1; $i <= $steps; $i++) {
+                $tmp = $modx->getParentIds($pid, 1, ['context' => $context]);
+                if (!$pid = current($tmp)) {
                     break;
                 }
                 $id = $pid;
-                $parentIds = $modx->getParentIds($id, 10, ['context' => $context]);
-                if ($topLevel && count($parentIds) < $topLevel) {
-                    break;
+            }
+        } else {
+            $pid = $id;
+            $pids = $modx->getParentIds($id, 10, ['context' => $context]);
+            if (!$topLevel || count($pids) >= $topLevel) {
+                while ($parentIds = $modx->getParentIds($id, 1, ['context' => $context])) {
+                    $pid = array_pop($parentIds);
+                    if ($pid == $top) {
+                        break;
+                    }
+                    $id = $pid;
+                    $parentIds = $modx->getParentIds($id, 10, ['context' => $context]);
+                    if ($topLevel && count($parentIds) < $topLevel) {
+                        break;
+                    }
                 }
             }
         }

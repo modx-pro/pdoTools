@@ -212,6 +212,14 @@ class SnippetPdoFieldTest extends ModxTestCase
             'ultimate' => 1,
             'top' => (int)$root->get('id'),
         )));
+        // A top value that is not an ancestor id means steps, also with
+        // ultimate (#439): top=1 climbs exactly one level.
+        $this->assertSame('__test438_mid', (string)$this->runSnippet('pdoField', array(
+            'id' => $leafId,
+            'field' => 'pagetitle',
+            'ultimate' => 1,
+            'top' => 1,
+        )));
         // Without ultimate the own field is returned.
         $this->assertSame('__test438_leaf', (string)$this->runSnippet('pdoField', array(
             'id' => $leafId,
