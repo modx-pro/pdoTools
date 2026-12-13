@@ -205,6 +205,65 @@ class SnippetPdoMenuTest extends ModxTestCase
     }
 
     /**
+     * Empty outer/inner classes must not render class="" on wrappers
+     * (#423), while row classes keep working.
+     */
+    public function testEmptyWrapperClassesRenderNoClassAttribute()
+    {
+        $root = $this->createDocument(array(
+            'pagetitle' => 'MenuClsRoot',
+            'alias' => '__test423-root',
+            'parent' => 0,
+        ));
+        $a1 = $this->createDocument(array(
+            'pagetitle' => 'MenuClsA1',
+            'alias' => '__test423-a1',
+            'parent' => (int)$root->get('id'),
+            'menuindex' => 1,
+        ));
+        $this->createDocument(array(
+            'pagetitle' => 'MenuClsB1',
+            'alias' => '__test423-b1',
+            'parent' => (int)$a1->get('id'),
+            'menuindex' => 1,
+        ));
+        $a2 = $this->createDocument(array(
+            'pagetitle' => 'MenuClsA2',
+            'alias' => '__test423-a2',
+            'parent' => (int)$root->get('id'),
+            'menuindex' => 2,
+        ));
+        $this->createDocument(array(
+            'pagetitle' => 'MenuClsB2',
+            'alias' => '__test423-b2',
+            'parent' => (int)$a2->get('id'),
+            'menuindex' => 1,
+        ));
+        $this->refreshModx();
+
+        $output = (string)$this->runSnippet('pdoMenu', array(
+            'parents' => (int)$root->get('id'),
+            'level' => 2,
+            'hereId' => (int)$a1->get('id'),
+        ));
+
+        $this->assertStringNotContainsString('class=""', $output);
+        $this->assertStringContainsString('<li class="first active">', $output);
+        $this->assertStringContainsString('<li class="last">', $output);
+
+        // With classes configured, wrappers keep their attributes.
+        $output = (string)$this->runSnippet('pdoMenu', array(
+            'parents' => (int)$root->get('id'),
+            'level' => 2,
+            'outerClass' => 'outer423',
+            'innerClass' => 'inner423',
+            'hereId' => (int)$a1->get('id'),
+        ));
+        $this->assertStringContainsString('<ul class="outer423">', $output);
+        $this->assertStringContainsString('<ul class="inner423">', $output);
+    }
+
+    /**
      * A folder whose link_attributes starts with "category" (offset 0)
      * must use tplCategoryFolder (#420): the loose strpos comparison
      * treated offset 0 as "not found".
