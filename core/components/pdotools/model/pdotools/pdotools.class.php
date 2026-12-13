@@ -542,8 +542,10 @@ class pdoTools
             /** @var Fenom\Template $tpl */
             if (!$tpl = $this->getStore($name, 'fenom')) {
                 if (!empty($this->config['useFenomCache'])) {
+                    // Versioned cache key: pre-backport Fenom 2.12.1 entries
+                    // (breakable compiled comments, #511) must not be reused.
                     $cache_options = array(
-                        'cache_key' => 'pdotools/' . $name,
+                        'cache_key' => 'pdotools/2141/' . $name,
                     );
                     if (!$cache = $this->getCache($cache_options)) {
                         if ($tpl = $this->_compileChunk($content, $name)) {
@@ -999,7 +1001,8 @@ class pdoTools
                 $this->modx->log(modX::LOG_LEVEL_ERROR, $e->getMessage());
                 $this->modx->log(modX::LOG_LEVEL_INFO, $content);
                 if ($this->modx->getOption('pdotools_fenom_save_on_errors')) {
-                    $this->setCache($content, array('cache_key' => 'pdotools/error/' . $name));
+                    // Versioned like the eval cache key in fenom() (#511).
+                    $this->setCache($content, array('cache_key' => 'pdotools/error/2141/' . $name));
                 }
                 $tpl = $fenom->getRawTemplate()->source($name, '', false);
                 $this->addTime('Can`t compile Fenom chunk with name "' . $name . '": ' . $e->getMessage());

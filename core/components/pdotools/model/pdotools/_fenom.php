@@ -30,6 +30,10 @@ class FenomX extends Fenom
         parent::__construct($provider);
 
         $this->setCompileDir(rtrim($pdoTools->config['cachePath'], '/') . '/file');
+        // Versioned compile id: templates compiled by pre-backport Fenom
+        // 2.12.1 carry breakable comments and must not be reused (#511).
+        // Keep in sync with the versioned eval cache keys in pdotools.class.php.
+        $this->setCompileId('2141_');
         $this->addProvider('template', new modTemplateProvider($pdoTools));
         $this->addProvider('file', new modFileProvider($pdoTools));
 

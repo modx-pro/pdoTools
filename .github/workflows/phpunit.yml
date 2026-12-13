@@ -1,0 +1,55 @@
+name: Tests
+
+on:
+  push:
+    branches: [master, 2.14.x]
+  pull_request:
+
+permissions:
+  contents: read
+
+# 2.14.x is the security line for PHP 7.4 hosts (issue #511): Fenom 2.12.1
+# stays bundled, with the 3.1.1 security fixes backported by
+# core/components/pdotools/patches/fenom-2.12.1-security.patch. MODX
+# Revolution 2.8.8 remains the baseline; tests run on PHP 7.4-8.3.
+
+jobs:
+  lint:
+    name: PHP lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["7.4", "8.0", "8.1", "8.2", "8.3"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - name: Lint sources
+        run: find core/components/pdotools/model core/components/pdotools/elements core/components/pdotools/tests core/components/pdotools/scripts _build/resolvers _build/build.prepare.php _build/build.config.php -name '*.php' -exec php -l {} +
+
+  unit:
+    name: Unit
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["7.4", "8.1", "8.3"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer
+      - name: Install
+        working-directory: core/components/pdotools
+        run: composer install --no-interaction --prefer-dist
+      - name: Composer audit
+        working-directory: core/components/pdotools
+        run: composer audit --locked --no-interaction
+      - name: Unit tests
+        working-directory: core/components/pdotools
+        run: composer test
