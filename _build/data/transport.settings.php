@@ -63,6 +63,22 @@ $tmp = array(
         'xtype' => 'textfield',
         'value' => '{core_path}elements/',
     ),
+    'cache_path' => array(
+        'xtype' => 'textfield',
+        'value' => '{core_path}cache/default/pdotools',
+    ),
+    'file_chunk_extensions' => array(
+        'xtype' => 'textfield',
+        'value' => 'html,tpl',
+    ),
+    'fenom_syntax' => array(
+        'xtype' => 'textfield',
+        'value' => '#\{(\$|\/|\w+(\s|\(|\|)|\(|\')#',
+    ),
+    'remove_user_sensitive_data' => array(
+        'xtype' => 'combo-boolean',
+        'value' => true,
+    ),
 );
 
 foreach ($tmp as $k => $v) {

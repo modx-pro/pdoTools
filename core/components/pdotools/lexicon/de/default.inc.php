@@ -29,6 +29,14 @@ $_lang['setting_parser_class_path_desc'] = 'Basispfad der Parser-Klasse, aus dem
 
 $_lang['setting_pdotools_elements_path'] = 'Pfad zu den Elementen';
 $_lang['setting_pdotools_elements_path_desc'] = 'Verzeichnis mit Datei-Elementen, die mittels @FILE-Bindung geladen werden können.';
+$_lang['setting_pdotools_cache_path'] = 'Pfad zum Cache';
+$_lang['setting_pdotools_cache_path_desc'] = 'Verzeichnis, in dem pdoTools seinen Dateicache speichert (kompilierte Fenom-Templates, löschbare Batches).';
+$_lang['setting_pdotools_file_chunk_extensions'] = 'Datei-Chunk-Erweiterungen';
+$_lang['setting_pdotools_file_chunk_extensions_desc'] = 'Kommaseparierte Liste erlaubter Dateiendungen für @FILE-Chunks.';
+$_lang['setting_pdotools_fenom_syntax'] = 'Fenom-Syntaxmuster';
+$_lang['setting_pdotools_fenom_syntax_desc'] = 'PCRE-Muster zur Erkennung von Fenom-Blöcken in Chunk-Inhalten.';
+$_lang['setting_pdotools_remove_user_sensitive_data'] = 'Sensible Benutzerfelder entfernen';
+$_lang['setting_pdotools_remove_user_sensitive_data_desc'] = 'Wenn aktiviert, werden sensible modUser-Felder (Passwort-Hashes, Token usw.) aus der pdoUsers-Ausgabe entfernt.';
 $_lang['setting_pdotools_fenom_default'] = 'Fenom für Chunks verwenden';
 $_lang['setting_pdotools_fenom_default_desc'] = 'pdoTools-Snippets verwenden die Template-Engine Fenom für die Verarbeitung von Chunks.';
 $_lang['setting_pdotools_fenom_parser'] = 'Fenom für Seiten verwenden';
