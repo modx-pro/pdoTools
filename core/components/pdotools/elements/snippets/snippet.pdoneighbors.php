@@ -14,8 +14,18 @@ $pdoFetch->addTime('pdoTools loaded');
 if (empty($id)) {
     $id = $modx->resource->id;
 }
-if (empty($limit)) {
+if (!isset($limit) || $limit === '' || $limit === false || $limit === array() || !is_scalar($limit)
+    || (is_string($limit) && !is_numeric(trim($limit)))
+) {
     $limit = 1;
+} else {
+    // 0 means unlimited, as everywhere else in pdoTools (#433).
+    $limit = (int)$limit;
+    if ($limit === 0) {
+        $limit = PHP_INT_MAX;
+    } elseif ($limit < 0) {
+        $limit = 1;
+    }
 }
 if (!isset($outputSeparator)) {
     $outputSeparator = "\n";
@@ -70,13 +80,20 @@ foreach ($ids as $v) {
 }
 $prev = array_splice($prev, $limit * -1);
 if (!empty($loop)) {
+    // With an unlimited (or large) limit the wrap candidate is already
+    // present on the opposite side: adding it again would duplicate the
+    // id and the prev-first classification below would steal it (#433).
     if (!count($prev)) {
         $v = end($ids);
-        $prev[] = $v['id'];
+        if (!in_array($v['id'], $next)) {
+            $prev[] = $v['id'];
+        }
     } else {
         if (!count($next)) {
             $v = reset($ids);
-            $next[] = $v['id'];
+            if (!in_array($v['id'], $prev)) {
+                $next[] = $v['id'];
+            }
         }
     }
 }
