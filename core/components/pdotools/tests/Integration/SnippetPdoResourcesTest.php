@@ -70,6 +70,39 @@ class SnippetPdoResourcesTest extends ModxTestCase
     }
 
     /**
+     * &return is matched case-insensitively (#414): DATA must behave
+     * exactly like data in the snippet gate, not fall back to chunks.
+     */
+    public function testReturnUppercaseData()
+    {
+        $parent = $this->createDocument(array(
+            'pagetitle' => '__test414_parent',
+            'alias' => '__test414-parent',
+            'parent' => 0,
+        ));
+        $this->createDocument(array(
+            'pagetitle' => '__test414_child',
+            'alias' => '__test414-child',
+            'parent' => (int)$parent->get('id'),
+        ));
+        $this->refreshModx();
+
+        $data = $this->runSnippet('pdoResources', array(
+            'parents' => (int)$parent->get('id'),
+            'return' => 'DATA',
+        ));
+        $this->assertIsArray($data);
+        $this->assertCount(1, $data);
+
+        $tpl = (string)$this->runSnippet('pdoResources', array(
+            'parents' => (int)$parent->get('id'),
+            'return' => 'tpl',
+            'tpl' => '@INLINE [[+pagetitle]]',
+        ));
+        $this->assertSame('__test414_child', $tpl);
+    }
+
+    /**
      * A select without the primary key field must not raise undefined
      * index notices in checkPermissions (#448); rows are kept unchecked.
      */
