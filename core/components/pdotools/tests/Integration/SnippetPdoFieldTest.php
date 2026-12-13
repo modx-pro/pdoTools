@@ -154,6 +154,52 @@ class SnippetPdoFieldTest extends ModxTestCase
     }
 
     /**
+     * Explicit prepareTVs=1/processTVs=1 without includeTVs must not
+     * invent TV fields (#449/#513).
+     */
+    public function testExplicitPrepareOnesWithoutIncludeTVsAddsNoFields()
+    {
+        $rows = $this->runSnippet('pdoResources', array(
+            'parents' => 0,
+            'where' => array('id' => $this->targetId),
+            'prepareTVs' => '1',
+            'return' => 'data',
+        ));
+
+        $this->assertIsArray($rows);
+        $this->assertCount(1, $rows);
+        $this->assertArrayNotHasKey('tv.tileImage395x', $rows[0]);
+
+        $rows = $this->runSnippet('pdoResources', array(
+            'parents' => 0,
+            'where' => array('id' => $this->targetId),
+            'processTVs' => '1',
+            'return' => 'data',
+        ));
+
+        $this->assertIsArray($rows);
+        $this->assertCount(1, $rows);
+        $this->assertArrayNotHasKey('tv.tileImage395x', $rows[0]);
+    }
+
+    /**
+     * With the default (empty) prepareTVs, included TVs are still
+     * prepared (#513): prepareRows() must run its prepare pass, which
+     * is visible as the timings entry below.
+     */
+    public function testDefaultPrepareTVsPreparesIncludedTVs()
+    {
+        $out = $this->runSnippet('pdoResources', array(
+            'parents' => 0,
+            'where' => array('id' => $this->targetId),
+            'includeTVs' => 'tileImage395x',
+            'showLog' => 1,
+        ));
+
+        $this->assertStringContainsString('Prepared and processed TVs', (string)$out);
+    }
+
+    /**
      * includeTVList together with includeTVs must union both lists
      * instead of silently dropping the alias values (#414).
      */
