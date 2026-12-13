@@ -180,13 +180,34 @@ foreach (['where', 'innerJoin', 'select'] as $v) {
     if (!empty($scriptProperties[$v])) {
         $tmp = $scriptProperties[$v];
         if (!is_array($tmp)) {
-            $tmp = json_decode($tmp, true);
+            $decoded = json_decode($tmp, true);
+            if (is_array($decoded)) {
+                $tmp = $decoded;
+            } elseif ($v === 'select') {
+                // Plain field list for the main class, as in pdoResources:
+                // either a JSON string scalar or a raw csv string. Anything
+                // that cannot start a field list keeps the default select.
+                $candidate = is_string($decoded) ? $decoded : (is_string($tmp) ? $tmp : '');
+                $tmp = preg_match('/^[A-Za-z_*]/', trim($candidate)) ? [$class => $candidate] : null;
+            } else {
+                $tmp = $decoded;
+            }
         }
         if (is_array($tmp)) {
             $$v = array_merge($$v, $tmp);
         }
     }
     unset($scriptProperties[$v]);
+}
+
+// Resource-only parameters have no effect for modUser: do not pass them
+// to pdoFetch (includeTVs would log an error there, useWeblinkUrl would
+// build links from user ids), warn instead.
+foreach (['includeTVs', 'includeTVList', 'includeContent', 'useWeblinkUrl', 'sortbyTV'] as $resourceParam) {
+    if (!empty($scriptProperties[$resourceParam])) {
+        $modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] pdoUsers: &' . $resourceParam . ' has no effect for modUser and is ignored');
+        unset($scriptProperties[$resourceParam]);
+    }
 }
 $pdoFetch->addTime('Conditions prepared');
 
