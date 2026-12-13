@@ -70,6 +70,27 @@ class SnippetPdoResourcesTest extends ModxTestCase
     }
 
     /**
+     * FastField tags must render falsy field values (0, '0') instead of
+     * dropping them (#450).
+     */
+    public function testFastFieldRendersZeroValues()
+    {
+        $doc = $this->createDocument(array(
+            'pagetitle' => '0',
+            'alias' => '__test450-zero',
+            'parent' => 0,
+            'menuindex' => 0,
+        ));
+        $this->refreshModx();
+
+        $parser = new \pdoParser($this->modx());
+        $content = '<[[#' . (int)$doc->get('id') . '.pagetitle]]><[[#' . (int)$doc->get('id') . '.menuindex]]>';
+        $parser->processElementTags('', $content, false, false, '[[', ']]', array(), 3);
+
+        $this->assertSame('<0><0>', $content);
+    }
+
+    /**
      * &return is matched case-insensitively (#414): DATA must behave
      * exactly like data in the snippet gate, not fall back to chunks.
      */

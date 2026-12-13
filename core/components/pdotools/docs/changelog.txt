@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#450] [pdoParser] FastField `[[#id.field]]` now renders falsy field values (`0`, `'0'`, `false`) instead of dropping them: the resource-field branch checks for `null` (missing field → TV fallback) rather than truthiness.
 - [#449] [pdoFetch] Named `&prepareTVs`/`&processTVs` values now imply those TVs in `&includeTVs` (like `&sortbyTV` already did) instead of being silently ignored when `&includeTVs` is omitted. `=1` without any included TVs logs a warning once per process instead of silently doing nothing.
 - [#447] [pdoTools] A chunk with content `0` is no longer treated as empty: `parseChunk()` checks for an absent/empty-string content instead of `empty()`, and `@FILE` elements are created for file contents of `0` too (the previous truthiness check dropped them, dumping properties instead).
 - [#446] [pdoTools] `addTime($message, 0)` now records a real zero delta instead of silently replacing it with the auto-measured interval; only an absent or non-numeric delta triggers auto-measurement.
