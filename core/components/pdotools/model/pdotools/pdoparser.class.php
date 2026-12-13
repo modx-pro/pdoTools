@@ -164,7 +164,7 @@ class pdoParser extends modParser
                                 if ($tmp[1] == 'content') {
                                     $output = $resource->getContent();
                                 } // Resource field
-                                elseif ($field = $resource->get($tmp[1])) {
+                                elseif (($field = $resource->get($tmp[1])) !== null) {
                                     if (is_array($field) && $length > 2) {
                                         $tmp2 = array_slice($tmp, 2);
                                         $count = count($tmp2);
