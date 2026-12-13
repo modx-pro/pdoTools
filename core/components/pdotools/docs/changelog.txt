@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#426] [pdoCrumbs] A string `&parents` value is now parsed into a list like in 3.x. Previously it stayed a string, so the parent chain was lost with a foreach warning, and combined with `&showHome=1` it raised a Fatal error.
 - [#420] [pdoMenu] Fixed `tplCategoryFolder`/`tplCategoryFolders` not being used when `link_attributes` starts with `category`: the loose `strpos(...) != false` comparison treated offset 0 as not found. A missing `link_attributes` key no longer raises a warning either.
 - [#419] [pdoFetch] Implemented the documented bare-value form of `&tvFilters`: a segment without an operator (e.g. `&tvFilters=`red``) now searches the value across all template variables via `EXISTS` instead of raising an undefined-offset warning and building a `LIKE ''` condition. Empty segments are skipped.
 - [#417] [pdoTools] Replaced deprecated `strftime()` calls (Fenom `fuzzydate` modifier and pdoArchive `[[+date]]`) with a `formatDate()` helper, so no deprecation warnings are emitted on PHP 8.1+. Formats keep strftime syntax; localized names are preserved via intl when available. pdoArchive now also converts string date fields to timestamps before formatting.
