@@ -47,7 +47,7 @@ if (isset($published)) {
     $scriptProperties['showUnpublished'] = !$published;
 }
 if (isset($searchable)) {
-    $scriptProperties['showUnsearchable'] = !$searchable;
+    $scriptProperties['hideUnsearchable'] = (bool)$searchable;
 }
 if (!empty($googleSchema)) {
     $sitemapSchema = $googleSchema;
