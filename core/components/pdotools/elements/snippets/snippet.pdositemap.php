@@ -225,7 +225,7 @@ if ($return === 'data') {
         $output .= '<pre class="pdoSitemapLog">' . print_r($pdoFetch->getTime(), 1) . '</pre>';
     }
 }
-if (!empty($forceXML)) {
+if (!empty($forceXML) && $return !== 'data') {
     header("Content-Type:text/xml");
     @session_write_close();
     exit($output);
