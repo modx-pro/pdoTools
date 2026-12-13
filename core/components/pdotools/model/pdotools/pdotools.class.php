@@ -1190,16 +1190,21 @@ class pdoTools
     {
         $time = microtime(true);
         $prepare = $process = $prepareTypes = array();
-        if (!empty($this->config['includeTVs']) && (!empty($this->config['prepareTVs']) || !empty($this->config['processTVs']))) {
+        // An empty prepareTVs is the snippet default since #513 and
+        // means "prepare all included TVs" (the old '1' default); an
+        // empty processTVs still means "process nothing".
+        $prepareValue = isset($this->config['prepareTVs']) ? trim((string)$this->config['prepareTVs']) : '';
+        $processValue = isset($this->config['processTVs']) ? trim((string)$this->config['processTVs']) : '';
+        if (!empty($this->config['includeTVs'])) {
             $tvs = array_map('trim', explode(',', $this->config['includeTVs']));
-            $prepare = ($this->config['prepareTVs'] == 1)
+            $prepare = ($prepareValue === '' || $prepareValue == 1)
                 ? $tvs
-                : array_map('trim', explode(',', $this->config['prepareTVs']));
+                : array_map('trim', explode(',', $prepareValue));
             $prepareTypes = array_map('trim',
                 explode(',', $this->modx->getOption('manipulatable_url_tv_output_types', null, 'image,file')));
-            $process = ($this->config['processTVs'] == 1)
+            $process = ($processValue == 1)
                 ? $tvs
-                : array_map('trim', explode(',', $this->config['processTVs']));
+                : ($processValue === '' ? array() : array_map('trim', explode(',', $processValue)));
 
             $prepare = array_flip($prepare);
             $prepareTypes = array_flip($prepareTypes);

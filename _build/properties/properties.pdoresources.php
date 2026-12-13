@@ -83,7 +83,7 @@ $tmp = array(
     ),
     'prepareTVs' => array(
         'type' => 'textfield',
-        'value' => '1',
+        'value' => '',
     ),
     'processTVs' => array(
         'type' => 'textfield',
