@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#445] [pdoTools] `getTime()` is now idempotent: the Total time/Memory usage summary rows are appended to the returned copy instead of mutating the timings log, so repeated reads (or reads between runs) no longer accumulate duplicate summary lines.
 - [#444] [pdoFetch] An empty `&includeContent` now also strips the `content` field from data-like results (`data`/`json`/`serialize`/`ids`), not only from the select list. Previously content leaked into row data whenever `&useWeblinkUrl` was on (the pdoArchive default), so `&includeContent=0` could not exclude it. Weblink rows keep their content, which link building needs.
 - [#442] [pdoArchive] A standalone call with `&totalVar` now actually sets that placeholder: the snippet enables `setTotal` internally (unless explicitly disabled with `&setTotal=0`), like pdoPage does. Inside pdoPage the total was already set by the wrapper.
 - [#441] [pdoTitle] `&minQuery` now counts characters via `mb_strlen` (with the MODX charset) instead of bytes, so multibyte queries are no longer admitted below the configured minimum length.
