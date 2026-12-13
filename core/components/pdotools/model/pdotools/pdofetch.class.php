@@ -161,6 +161,10 @@ class pdoFetch extends pdoTools
 
                     if (!empty($this->config['toSeparatePlaceholders'])) {
                         $this->modx->setPlaceholders($output, $this->config['toSeparatePlaceholders']);
+                        if (!empty($this->config['toPlaceholder'])) {
+                            $this->modx->setPlaceholder($this->config['toPlaceholder'],
+                                implode($this->config['outputSeparator'], $output));
+                        }
                         $output = '';
                     } else {
                         $output = implode($this->config['outputSeparator'], $output);

@@ -85,6 +85,25 @@ class SnippetPdoUsersClassTest extends ModxTestCase
         $this->assertArrayNotHasKey('active', $rows[0]);
     }
 
+    /**
+     * In data mode toPlaceholder must receive the rows array instead of
+     * the snippet returning it directly (#431).
+     */
+    public function testDataToPlaceholder()
+    {
+        $returned = $this->runSnippet('pdoUsers', array(
+            'users' => '__test412_user',
+            'return' => 'data',
+            'toPlaceholder' => 'usersData431',
+        ));
+
+        $this->assertEmpty($returned);
+        $rows = $this->modx()->getPlaceholder('usersData431');
+        $this->assertIsArray($rows);
+        $this->assertCount(1, $rows);
+        $this->assertSame('__test412_user', $rows[0]['username']);
+    }
+
     public function testResourceParamsAreIgnoredForModUser()
     {
         $logFile = MODX_CORE_PATH . 'cache/logs/error.log';
