@@ -19,11 +19,11 @@
         "audit": {
             "ignore": {
                 "PKSA-7k8y-pxvq-y5kc": {
-                    "reason": "fenom/fenom 2.x has no fixed release yet; the MODX 2.x transport requires fenom 2.* — revisit when a fixed fenom is released",
+                    "reason": "fenom/fenom 2.x has no fixed release yet; the MODX 2.x transport requires fenom 2.* \u2014 revisit when a fixed fenom is released",
                     "expires": "2027-12-31"
                 },
                 "GHSA-674v-3g2w-84gx": {
-                    "reason": "Same fenom/fenom advisory as PKSA-7k8y-pxvq-y5kc (CVE-2021-46433); no fixed 2.x release yet — revisit when one is released",
+                    "reason": "Same fenom/fenom advisory as PKSA-7k8y-pxvq-y5kc (CVE-2021-46433); no fixed 2.x release yet \u2014 revisit when one is released",
                     "expires": "2027-12-31"
                 }
             }
@@ -33,6 +33,7 @@
         "test": "phpunit --configuration phpunit.xml.dist --testsuite Unit",
         "test:integration": "phpunit --configuration phpunit.xml.dist --testsuite Integration",
         "test:all": "phpunit --configuration phpunit.xml.dist",
-        "test:coverage": "phpunit --configuration phpunit.xml.dist --testsuite Unit --coverage-clover coverage/clover.xml --coverage-html coverage/html"
+        "test:coverage": "phpunit --configuration phpunit.xml.dist --testsuite Unit --coverage-clover coverage/clover.xml --coverage-html coverage/html",
+        "test:smoke": "phpunit --configuration phpunit.xml.dist --testsuite Smoke"
     }
 }
