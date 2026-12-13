@@ -169,4 +169,71 @@ class SnippetPdoMenuTest extends ModxTestCase
             'return' => 'json',
         )));
     }
+
+    /**
+     * A folder whose link_attributes starts with "category" (offset 0)
+     * must use tplCategoryFolder (#420): the loose strpos comparison
+     * treated offset 0 as "not found".
+     */
+    public function testCategoryFolderAtStringStart()
+    {
+        $root = $this->createDocument(array(
+            'pagetitle' => 'MenuCatRoot',
+            'alias' => '__test-menu-cat-root',
+            'parent' => 0,
+        ));
+        $start = $this->createDocument(array(
+            'pagetitle' => 'MenuCatStart',
+            'alias' => '__test-menu-cat-start',
+            'parent' => (int)$root->get('id'),
+            'link_attributes' => 'category folder',
+            'menuindex' => 1,
+        ));
+        $this->createDocument(array(
+            'pagetitle' => 'MenuCatStartChild',
+            'alias' => '__test-menu-cat-start-child',
+            'parent' => (int)$start->get('id'),
+            'menuindex' => 1,
+        ));
+        $mid = $this->createDocument(array(
+            'pagetitle' => 'MenuCatMid',
+            'alias' => '__test-menu-cat-mid',
+            'parent' => (int)$root->get('id'),
+            'link_attributes' => 'rel="category"',
+            'menuindex' => 2,
+        ));
+        $this->createDocument(array(
+            'pagetitle' => 'MenuCatMidChild',
+            'alias' => '__test-menu-cat-mid-child',
+            'parent' => (int)$mid->get('id'),
+            'menuindex' => 1,
+        ));
+        $plain = $this->createDocument(array(
+            'pagetitle' => 'MenuCatPlain',
+            'alias' => '__test-menu-cat-plain',
+            'parent' => (int)$root->get('id'),
+            'link_attributes' => '',
+            'menuindex' => 3,
+        ));
+        $this->createDocument(array(
+            'pagetitle' => 'MenuCatPlainChild',
+            'alias' => '__test-menu-cat-plain-child',
+            'parent' => (int)$plain->get('id'),
+            'menuindex' => 1,
+        ));
+        $this->refreshModx();
+
+        $output = (string)$this->runSnippet('pdoMenu', array(
+            'parents' => (int)$root->get('id'),
+            'level' => 2,
+            'tplCategoryFolder' => '@INLINE [cat][[+pagetitle]]',
+            'tpl' => '@INLINE [normal][[+pagetitle]]',
+            'tplOuter' => '@INLINE <ul>[[+wrapper]]</ul>',
+            'tplInner' => '@INLINE <ul>[[+wrapper]]</ul>',
+        ));
+
+        $this->assertStringContainsString('[cat]MenuCatStart', $output);
+        $this->assertStringContainsString('[cat]MenuCatMid', $output);
+        $this->assertStringContainsString('[normal]MenuCatPlain', $output);
+    }
 }
