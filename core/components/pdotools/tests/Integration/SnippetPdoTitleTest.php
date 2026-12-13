@@ -108,6 +108,26 @@ class SnippetPdoTitleTest extends ModxTestCase
         $this->assertStringContainsString('p2/3', $output);
     }
 
+    /**
+     * minQuery counts characters, not bytes (#441): a 2-char Cyrillic
+     * query (4 bytes) stays below the default minimum of 3.
+     */
+    public function testMinQueryCountsCharactersNotBytes()
+    {
+        $_GET['query'] = 'аб';
+
+        $output = (string)$this->runSnippet('pdoTitle', array(
+            'id' => $this->resourceId,
+        ));
+        $this->assertStringNotContainsString('«аб»', $output);
+
+        $_GET['query'] = 'абв';
+        $output = (string)$this->runSnippet('pdoTitle', array(
+            'id' => $this->resourceId,
+        ));
+        $this->assertStringContainsString('«абв»', $output);
+    }
+
     public function testPageCountVarPlaceholderWins()
     {
         $_GET['page'] = 2;

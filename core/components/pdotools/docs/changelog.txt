@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#441] [pdoTitle] `&minQuery` now counts characters via `mb_strlen` (with the MODX charset) instead of bytes, so multibyte queries are no longer admitted below the configured minimum length.
 - [#439] [pdoField] `&top` with `&ultimate` no longer treats every value as an ancestor id: it keeps the UltimateParent boundary meaning only when the value really is an ancestor id, and otherwise uses the same step-count meaning as without `&ultimate` (unless `&topLevel` is also given), so `&ultimate=1&top=1` climbs one level instead of looking for ancestor id 1.
 - [#434] [pdoNeighbors] `&loop=1` now fills a short side with neighbours from the opposite end up to `&limit` (previously at most one wrap neighbour, and none for a merely short side); a lone child no longer lists itself as its own previous neighbour.
 - [#433] [pdoNeighbors] `&limit=0` now means unlimited neighbours on each side, as everywhere else in pdoTools, instead of silently becoming 1. Unset/empty still defaults to 1, negative values are treated as 1.
