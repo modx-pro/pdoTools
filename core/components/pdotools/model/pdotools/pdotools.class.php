@@ -35,6 +35,8 @@ class pdoTools
     private static $warnedBangPrefix = false;
     /** @var boolean $warnedSensitiveUserFields Whether the sensitive-field cleanup was already logged in this process */
     private static $warnedSensitiveUserFields = false;
+    /** @var array<string,IntlDateFormatter> Cached date formatters by locale|pattern */
+    private static $dateFormatters = array();
     /** @var array Sensitive modUser fields stripped from result rows by default */
     const SENSITIVE_USER_FIELDS = array(
         'sessionid', 'password', 'cachepwd', 'salt',
@@ -1371,6 +1373,222 @@ class pdoTools
         }
 
         return $rows;
+    }
+
+
+    /**
+     * Format a timestamp with a strftime-style format string.
+     *
+     * strftime() is deprecated since PHP 8.1, so localized names are
+     * produced via IntlDateFormatter when ext-intl is available and via
+     * date() token conversion otherwise. A format without % placeholders
+     * is treated as a date() format for backward compatibility.
+     *
+     * @param string $format strftime-style format (or date() format without %)
+     * @param int $time Unix timestamp
+     *
+     * @return string
+     */
+    public function formatDate($format, $time)
+    {
+        $time = (int)$time;
+        if (strpos($format, '%') === false) {
+            return date($format, $time);
+        }
+
+        // Tokens without a padding-faithful equivalent in ICU/date() are
+        // computed here and the remaining segments formatted recursively.
+        $special = $this->findSpecialDateToken($format);
+        if ($special !== false) {
+            list($position, $token) = $special;
+            $before = substr($format, 0, $position);
+            $after = substr($format, $position + 2);
+
+            // Segments without placeholders are literal text in a
+            // strftime-style format, not date() formats.
+            $beforeFormatted = strpos($before, '%') === false ? $before : $this->formatDate($before, $time);
+            $afterFormatted = strpos($after, '%') === false ? $after : $this->formatDate($after, $time);
+
+            return $beforeFormatted
+                . $this->specialDateTokenValue($token, $time)
+                . $afterFormatted;
+        }
+
+        if ($this->intlDateFormatterAvailable()) {
+            $locale = $this->modx->getOption('cultureKey', null, 'en', true) ?: 'en';
+            $pattern = $this->convertStrftimeToIcu($format);
+            if ($pattern !== false) {
+                try {
+                    $timezone = date_default_timezone_get();
+                    $key = $locale . '|' . $timezone . '|' . $pattern;
+                    if (!isset(self::$dateFormatters[$key])) {
+                        self::$dateFormatters[$key] = new IntlDateFormatter($locale, IntlDateFormatter::NONE, IntlDateFormatter::NONE, $timezone, null, $pattern);
+                    }
+                    $formatted = self::$dateFormatters[$key]->format($time);
+                    if ($formatted !== false) {
+                        return $formatted;
+                    }
+                } catch (Throwable $e) {
+                    // Invalid cultureKey or pattern: fall through to date().
+                }
+            }
+        }
+
+        return date($this->convertStrftimeToDate($format), $time);
+    }
+
+
+    /**
+     * Whether ext-intl date formatting can be used (test seam).
+     *
+     * @return bool
+     */
+    protected function intlDateFormatterAvailable()
+    {
+        return class_exists('IntlDateFormatter');
+    }
+
+
+    /**
+     * Locate the first %e/%j/%U/%W token that is not an escaped %%.
+     *
+     * @param string $format
+     *
+     * @return array|false [position, token] or false
+     */
+    protected function findSpecialDateToken($format)
+    {
+        $length = strlen($format);
+        for ($i = 0; $i + 1 < $length; $i++) {
+            if ($format[$i] === '%' && $format[$i + 1] !== '%') {
+                if (in_array($format[$i + 1], array('e', 'j', 'U', 'W'), true)) {
+                    return array($i, $format[$i + 1]);
+                }
+                $i++;
+            } elseif ($format[$i] === '%') {
+                $i++;
+            }
+        }
+
+        return false;
+    }
+
+
+    /**
+     * Precomputed values for tokens handled outside ICU/date() conversion.
+     *
+     * @param string $token
+     * @param int $time
+     *
+     * @return string
+     */
+    protected function specialDateTokenValue($token, $time)
+    {
+        $yday = (int)date('z', $time);
+        $wday = (int)date('w', $time);
+        switch ($token) {
+            case 'e':
+                $day = (int)date('j', $time);
+
+                return ($day < 10 ? ' ' : '') . $day;
+            case 'j':
+                return str_pad((string)($yday + 1), 3, '0', STR_PAD_LEFT);
+            case 'U':
+                return str_pad((string)intdiv($yday - $wday + 7, 7), 2, '0', STR_PAD_LEFT);
+            case 'W':
+                $mondayOffset = ($wday + 6) % 7;
+
+                return str_pad((string)intdiv($yday - $mondayOffset + 7, 7), 2, '0', STR_PAD_LEFT);
+        }
+
+        return '%' . $token;
+    }
+
+
+    /**
+     * Convert a strftime format to an ICU pattern, or false when it uses
+     * a token with no ICU equivalent.
+     *
+     * @param string $format
+     *
+     * @return string|false
+     */
+    protected function convertStrftimeToIcu($format)
+    {
+        $map = array(
+            'Y' => 'yyyy', 'y' => 'yy', 'm' => 'MM', 'd' => 'dd',
+            'H' => 'HH', 'I' => 'hh', 'M' => 'mm', 'S' => 'ss', 'p' => 'aa',
+            'b' => 'MMM', 'B' => 'MMMM', 'a' => 'EEE', 'A' => 'EEEE',
+        );
+        $pattern = '';
+        $literal = '';
+        $flushLiteral = function () use (&$pattern, &$literal) {
+            if ($literal !== '') {
+                $pattern .= "'" . str_replace("'", "''", $literal) . "'";
+                $literal = '';
+            }
+        };
+        $length = strlen($format);
+        for ($i = 0; $i < $length; $i++) {
+            if ($format[$i] === '%' && $i + 1 < $length) {
+                $token = $format[++$i];
+                if ($token === '%') {
+                    $literal .= '%';
+                    continue;
+                }
+                if (!isset($map[$token])) {
+                    return false;
+                }
+                $flushLiteral();
+                $pattern .= $map[$token];
+            } else {
+                $literal .= $format[$i];
+            }
+        }
+        $flushLiteral();
+
+        return $pattern;
+    }
+
+
+    /**
+     * Convert a strftime format to a date() format, escaping literal
+     * characters so they survive date() token interpretation.
+     *
+     * @param string $format
+     *
+     * @return string
+     */
+    protected function convertStrftimeToDate($format)
+    {
+        $map = array(
+            'Y' => 'Y', 'y' => 'y', 'm' => 'm', 'd' => 'd',
+            'H' => 'H', 'I' => 'h', 'M' => 'i', 'S' => 's', 'p' => 'A',
+            'b' => 'M', 'B' => 'F', 'a' => 'D', 'A' => 'l', 's' => 'U',
+        );
+        $converted = '';
+        $length = strlen($format);
+        for ($i = 0; $i < $length; $i++) {
+            $char = $format[$i];
+            if ($char === '%' && $i + 1 < $length) {
+                $token = $format[++$i];
+                if ($token === '%') {
+                    $converted .= '%';
+                } elseif (isset($map[$token])) {
+                    $converted .= $map[$token];
+                } else {
+                    $converted .= '\\%' . (ctype_alpha($token) ? '\\' . $token : $token);
+                }
+            } elseif (ctype_alpha($char)) {
+                $converted .= '\\' . $char;
+            } elseif ($char === '\\') {
+                $converted .= '\\\\';
+            } else {
+                $converted .= $char;
+            }
+        }
+
+        return $converted;
     }
 
 

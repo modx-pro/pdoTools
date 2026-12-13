@@ -266,7 +266,7 @@ class FenomX extends Fenom
             return wordwrap($string, $width, $break, true);
         };
 
-        $this->_modifiers['fuzzydate'] = function ($date, $format = '%b %e') use ($modx) {
+        $this->_modifiers['fuzzydate'] = function ($date, $format = '%b %e') use ($modx, $pdo) {
             $output = '&mdash;';
 
             if (!empty($date)) {
@@ -278,11 +278,11 @@ class FenomX extends Fenom
                     ? strtotime($date)
                     : $date;
                 if ($time >= strtotime('today')) {
-                    $output = $modx->lexicon('today_at', array('time' => strftime('%I:%M %p', $time)));
+                    $output = $modx->lexicon('today_at', array('time' => $pdo->formatDate('%I:%M %p', $time)));
                 } elseif ($time >= strtotime('yesterday')) {
-                    $output = $modx->lexicon('yesterday_at', array('time' => strftime('%I:%M %p', $time)));
+                    $output = $modx->lexicon('yesterday_at', array('time' => $pdo->formatDate('%I:%M %p', $time)));
                 } else {
-                    $output = strftime($format, $time);
+                    $output = $pdo->formatDate($format, $time);
                 }
             }
 
