@@ -171,6 +171,40 @@ class SnippetPdoMenuTest extends ModxTestCase
     }
 
     /**
+     * countChildren must count descendants beyond MODX's default
+     * getChildIds() depth of 10 (#422).
+     */
+    public function testCountChildrenBeyondDepthTen()
+    {
+        $parentId = 0;
+        $firstId = 0;
+        for ($i = 1; $i <= 13; $i++) {
+            $doc = $this->createDocument(array(
+                'pagetitle' => '__test422_c' . $i,
+                'alias' => '__test422-c' . $i,
+                'parent' => $parentId,
+                'menuindex' => 1,
+            ));
+            $parentId = (int)$doc->get('id');
+            if ($i === 1) {
+                $firstId = $parentId;
+            }
+        }
+        $this->refreshModx();
+
+        $output = (string)$this->runSnippet('pdoMenu', array(
+            'parents' => $firstId,
+            'level' => 2,
+            'countChildren' => 1,
+            'tplInner' => '@INLINE [[+pagetitle]]:[[+children]];',
+            'tplOuter' => '@INLINE [[+wrapper]]',
+        ));
+
+        // The level-1 item has 11 descendants below it.
+        $this->assertStringContainsString('__test422_c2:11', $output);
+    }
+
+    /**
      * A folder whose link_attributes starts with "category" (offset 0)
      * must use tplCategoryFolder (#420): the loose strpos comparison
      * treated offset 0 as "not found".

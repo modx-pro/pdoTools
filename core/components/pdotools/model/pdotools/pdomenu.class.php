@@ -150,7 +150,10 @@ class pdoMenu
         }
 
         if (!empty($this->pdoTools->config['countChildren'])) {
-            if ($ids = $this->modx->getChildIds($row['id'])) {
+            // MODX getChildIds() defaults to depth 10, which silently
+            // undercounts deeper trees (#422). A large finite depth keeps
+            // a safety fuse against cyclic parent data.
+            if ($ids = $this->modx->getChildIds($row['id'], 1000)) {
                 $tstart = microtime(true);
                 $count = $this->modx->getCount('modResource', array(
                     'id:IN' => $ids,
