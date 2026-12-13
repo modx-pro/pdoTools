@@ -6,6 +6,7 @@
  * @subpackage lexicon
  * @language ru
  */
+$_lang['pdotools_prop_class'] = 'Класс объектов выборки. Для pdoUsers принимаются только modUser и его наследники; другие классы откатываются к modUser.';
 $_lang['pdotools_prop_context'] = 'Ограничение выборки по контексту ресурсов.';
 $_lang['pdotools_prop_field_context'] = 'Контекст ресурса, для выборки его родителей. Нужен для работы параметров "&top" и "&topLevel".';
 $_lang['pdotools_prop_depth'] = 'Глубина поиска дочерних ресурсов от родителя.';

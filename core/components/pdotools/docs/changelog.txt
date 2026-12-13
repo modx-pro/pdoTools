@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#412] [pdoUsers] The `&class` parameter is now honoured for modUser subclasses (the joins, field list and conditions are built for the given class). Non-modUser classes are rejected with an error log entry and fall back to `modUser` instead of producing broken SQL. The parameter is now registered in the snippet properties.
 - [#418] [pdoFetch] [Security] Sensitive modUser fields (`password`, `cachepwd`, `salt`, session data) are now always stripped from result rows for modUser queries (all return modes, unless the `pdotools_remove_user_sensitive_data` setting is disabled). Previously the cleanup ran only for rows containing a `sessionid` key, which leaked password hashes into chunks and raw data output.
 - [#402] [pdoTools] Warn when a `!` prefix is used in a Fenom element call: it does not defer execution or make the output uncacheable (use `[[!...]]` tags or a cacheable=0 resource instead).
 - [#395] [pdoField] Fixed lookup of TV names containing uppercase characters: the actual TV name is now resolved case-insensitively instead of lowercasing the requested field.
