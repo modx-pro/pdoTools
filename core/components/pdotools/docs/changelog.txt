@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#453] [Fenom] The `file:` provider no longer silently falls back to `MODX_CORE_PATH . 'cache/'` when the elements directory is missing: it logs an error once per process per bad path, creates the missing directory (with fallbacks when it cannot), and treats an empty elements path as the default directory — so file includes fail visibly instead of reading unrelated files from the core cache.
 - [#452] [Fenom] `setCompileDir()` now honours absolute compile directories as given instead of rebuilding the path under `MODX_CORE_PATH`, so a `pdotools_cache_path` outside the core (e.g. `/var/cache/pdotools`) actually places compiled templates there. Relative paths keep the historical core-anchored meaning.
 - [#451] [pdoTools] Register the remaining code-read system settings in the transport so they exist after install and are visible in the manager: `pdotools_cache_path`, `pdotools_file_chunk_extensions`, `pdotools_fenom_syntax` and `pdotools_remove_user_sensitive_data` (defaults matching the code fallbacks), with lexicon entries in en/ru.
 - [#450] [pdoParser] FastField `[[#id.field]]` now renders falsy field values (`0`, `'0'`, `false`) instead of dropping them: the resource-field branch checks for `null` (missing field → TV fallback) rather than truthiness.
