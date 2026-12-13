@@ -99,6 +99,7 @@ class pdoFetch extends pdoTools
                 $rows = $this->query->stmt->fetchAll(PDO::FETCH_ASSOC);
                 $this->addTime('Rows fetched');
                 $rows = $this->checkPermissions($rows);
+                $rows = $this->cleanSensitiveUserFields($rows);
                 $this->count = count($rows);
 
                 if (strtolower($this->config['return']) == 'ids') {
@@ -146,12 +147,6 @@ class pdoFetch extends pdoTools
                         }
 
                         $tpl = $this->defineChunk($row);
-                        if (isset($row['sessionid']) && $this->modx->getOption('pdotools_remove_user_sensitive_data', null, true)) {
-                            $row = array_diff_key(
-                                $row,
-                                ['sessionid' => 1, 'password' => 1, 'cachepwd' => 1, 'salt' => 1, 'session_stale' => 1, 'remote_key' => 1, 'remote_data' => 1, 'hash_class' => 1]
-                            );
-                        }
                         if (empty($tpl)) {
                             $output[] = '<pre>' . $this->getChunk('', $row) . '</pre>';
                         } else {
@@ -1594,6 +1589,7 @@ class pdoFetch extends pdoTools
                 $rows = array();
             } else {
                 $rows = $instance->checkPermissions($rows);
+                $rows = $instance->cleanSensitiveUserFields($rows);
                 $rows = $instance->prepareRows($rows);
             }
             $instance->addTime('Total rows: ' . count($rows));
