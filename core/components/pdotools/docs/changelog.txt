@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#435] [pdoNeighbors] An explicit `&return` no longer breaks the snippet: the internal fetch always runs in data mode, and the outer `&return` is honoured as `data` (prev/up/next row arrays), `json`/`serialize` (encoded rendered pieces), `sql` (internal query text) or `ids` (neighbor ids) instead of producing "Array" in templates or empty output. Unknown values fall back to `chunks`.
 - [#432] [pdoSitemap] `&return=data` combined with the default `&forceXML=1` no longer passes the data array to `exit()` (Array to string conversion on PHP 7, TypeError on PHP 8). Data mode always returns to the caller; forceXML applies to string output only.
 - [#430] [pdoUsers] A string `&select` (plain field list like `id,username`, previously ignored unless given as a JSON object or array) now limits the selected fields of the main class. Resource-only parameters (`&includeTVs`, `&includeTVList`, `&includeContent`, `&useWeblinkUrl`, `&sortbyTV`) are no longer passed to pdoFetch for modUser, where they had no effect, logged join errors, or built links from user ids; they are logged and ignored instead.
 - [#428] [pdoUsers] Unknown names in `&groups`/`&roles`/`&users` are now logged and no longer silently disable the filter: a positive filter with only unknown names returns an empty result instead of all users. Mixed lists still filter by the resolved names.

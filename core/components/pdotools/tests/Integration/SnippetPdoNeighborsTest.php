@@ -1,0 +1,124 @@
+<?php
+
+namespace ModxPro\PdoTools\Tests\Integration;
+
+class SnippetPdoNeighborsTest extends ModxTestCase
+{
+    /**
+     * @var array<string,int>
+     */
+    protected $ids = array();
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        try {
+            $parent = $this->createDocument(array(
+                'pagetitle' => '__test435_parent',
+                'alias' => '__test435-parent',
+                'parent' => 0,
+            ));
+            $this->ids['parent'] = (int)$parent->get('id');
+
+            foreach (array('one', 'two', 'three') as $index => $suffix) {
+                $doc = $this->createDocument(array(
+                    'pagetitle' => '__test435_' . $suffix,
+                    'alias' => '__test435-' . $suffix,
+                    'parent' => $this->ids['parent'],
+                    'menuindex' => $index + 1,
+                ));
+                $this->ids[$suffix] = (int)$doc->get('id');
+            }
+            $this->refreshModx();
+        } catch (\Throwable $e) {
+            $this->cleanupCreated();
+            throw $e;
+        }
+    }
+
+    /**
+     * @param array $properties
+     * @return mixed
+     */
+    protected function neighbors(array $properties)
+    {
+        return $this->runSnippet('pdoNeighbors', array_merge(array(
+            'id' => $this->ids['two'],
+            'tplPrev' => '@INLINE [[+pagetitle]]',
+            'tplUp' => '@INLINE [[+pagetitle]]',
+            'tplNext' => '@INLINE [[+pagetitle]]',
+            'outputSeparator' => '|',
+        ), $properties));
+    }
+
+    public function testChunksDefault()
+    {
+        $output = (string)$this->neighbors(array());
+        $this->assertStringContainsString('__test435_one', $output);
+        $this->assertStringContainsString('__test435_parent', $output);
+        $this->assertStringContainsString('__test435_three', $output);
+        $this->assertStringNotContainsString('Array', $output);
+    }
+
+    public function testDataReturn()
+    {
+        $data = $this->neighbors(array('return' => 'data'));
+        $this->assertIsArray($data);
+        $this->assertArrayHasKey('prev', $data);
+        $this->assertArrayHasKey('up', $data);
+        $this->assertArrayHasKey('next', $data);
+        $this->assertSame($this->ids['one'], (int)$data['prev'][0]['id']);
+        $this->assertSame($this->ids['parent'], (int)$data['up'][0]['id']);
+        $this->assertSame($this->ids['three'], (int)$data['next'][0]['id']);
+    }
+
+    public function testJsonReturn()
+    {
+        $decoded = json_decode((string)$this->neighbors(array('return' => 'json')), true);
+        $this->assertIsArray($decoded);
+        $this->assertStringContainsString('__test435_one', $decoded['prev']);
+        $this->assertStringContainsString('__test435_three', $decoded['next']);
+    }
+
+    public function testSqlReturn()
+    {
+        $sql = (string)$this->neighbors(array('return' => 'sql'));
+        $this->assertStringStartsWith('SELECT', $sql);
+        $this->assertStringContainsString('site_content', $sql);
+    }
+
+    public function testIdsReturn()
+    {
+        $ids = (string)$this->neighbors(array('return' => 'ids'));
+        $expected = implode(',', array($this->ids['one'], $this->ids['three'], $this->ids['parent']));
+        $this->assertSame($expected, $ids);
+    }
+
+    public function testUnknownReturnFallsBackToChunks()
+    {
+        $output = (string)$this->neighbors(array('return' => 'bogus'));
+        $this->assertStringContainsString('__test435_one', $output);
+    }
+
+    public function testSerializeReturn()
+    {
+        $decoded = unserialize((string)$this->neighbors(array('return' => 'serialize')));
+        $this->assertIsArray($decoded);
+        $this->assertStringContainsString('__test435_one', $decoded['prev']);
+        $this->assertStringContainsString('__test435_three', $decoded['next']);
+    }
+
+    public function testJsonWithSeparatePlaceholdersDoesNotCorrupt()
+    {
+        // String modes must not be treated as the placeholder array.
+        $json = (string)$this->neighbors(array(
+            'return' => 'json',
+            'toSeparatePlaceholders' => 'neighbors435',
+        ));
+
+        $decoded = json_decode($json, true);
+        $this->assertIsArray($decoded);
+        $this->assertStringContainsString('__test435_one', $decoded['prev']);
+    }
+}
