@@ -1415,36 +1415,66 @@ class pdoFetch extends pdoTools
         }
 
         $conditions = array();
+        $targetAlias = str_replace('`', '``', (string)$this->config['class']);
+        $tvTable = null;
         foreach ($tvFilters as $tvFilter) {
             $condition = array();
             $filters = explode($tvFiltersAndDelimiter, $tvFilter);
             foreach ($filters as $filter) {
+                $filter = trim($filter);
+                if ($filter === '') {
+                    continue;
+                }
                 $operator = '==';
                 $sqlOperator = 'LIKE';
+                $foundOperator = false;
                 foreach ($operators as $op => $opSymbol) {
                     if (strpos($filter, $op, 1) !== false) {
                         $operator = $op;
                         $sqlOperator = $opSymbol;
+                        $foundOperator = true;
                         break;
                     }
                 }
-                $filter = array_map('trim', explode($operator, $filter));
-                if (!in_array($filter[0], $includeTVs)) {
-                    $includeTVs[] = $filter[0];
+                $name = '';
+                $value = $filter;
+                if ($foundOperator) {
+                    $parts = array_map('trim', explode($operator, $filter));
+                    $name = $parts[0];
+                    $value = implode($operator, array_slice($parts, 1));
                 }
-                if (!is_numeric($filter[1])) {
-                    $condition[] = $filter[0] . ' ' . $sqlOperator . ' ' . $this->modx->quote($filter[1]);
+                if (!$foundOperator || !preg_match('/^[\w-]+$/', $name)) {
+                    // Bare value: search it in any TV (see pdotools_prop_tvFilters).
+                    if ($tvTable === null) {
+                        $tvTable = $this->modx->getTableName('modTemplateVarResource') ?: '';
+                    }
+                    if ($tvTable === '') {
+                        continue;
+                    }
+                    $quoted = is_numeric($filter) ? $filter : $this->modx->quote($filter);
+                    $condition[] = "EXISTS (SELECT 1 FROM {$tvTable} `tvf` WHERE `tvf`.`contentid` = `{$targetAlias}`.`id` AND `tvf`.`value` LIKE {$quoted})";
+                    continue;
+                }
+                if (!in_array($name, $includeTVs)) {
+                    $includeTVs[] = $name;
+                }
+                if (!is_numeric($value)) {
+                    $condition[] = $name . ' ' . $sqlOperator . ' ' . $this->modx->quote($value);
                 } else {
-                    $condition[] = $filter[0] . ' ' . $sqlOperator . ' ' . $filter[1];
+                    $condition[] = $name . ' ' . $sqlOperator . ' ' . $value;
                 }
             }
-            $conditions[] = implode(' AND ', $condition);
+            if (!empty($condition)) {
+                $conditions[] = implode(' AND ', $condition);
+            }
         }
-        $tvCondition = count($conditions) > 1
-            ? '((' . implode(') OR (', $conditions) . '))'
-            : $conditions[0];
-        if (!in_array($tvCondition, $where, true)) {
-            $where[] = $tvCondition;
+        if (!empty($conditions)) {
+            $tvCondition = count($conditions) > 1
+                ? '((' . implode(') OR (', $conditions) . '))'
+                : $conditions[0];
+            if (!in_array($tvCondition, $where, true)) {
+                $where[] = $tvCondition;
+            }
         }
 
         $this->config['includeTVs'] = implode(',', $includeTVs);
