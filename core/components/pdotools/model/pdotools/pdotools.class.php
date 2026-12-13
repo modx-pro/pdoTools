@@ -33,6 +33,13 @@ class pdoTools
     public $ignores = array();
     /** @var boolean $warnedBangPrefix Whether the '!' prefix warning was already logged in this process */
     private static $warnedBangPrefix = false;
+    /** @var boolean $warnedSensitiveUserFields Whether the sensitive-field cleanup was already logged in this process */
+    private static $warnedSensitiveUserFields = false;
+    /** @var array Sensitive modUser fields stripped from result rows by default */
+    const SENSITIVE_USER_FIELDS = array(
+        'sessionid', 'password', 'cachepwd', 'salt',
+        'session_stale', 'remote_key', 'remote_data', 'hash_class',
+    );
 
 
     /**
@@ -1310,6 +1317,57 @@ class pdoTools
         $this->addTime('Checked for permissions "' . implode(',', array_keys($permissions)) . '"');
         if (!empty($this->config['totalVar']) && !empty($this->config['setTotal'])) {
             $this->modx->setPlaceholder($this->config['totalVar'], $total);
+        }
+
+        return $rows;
+    }
+
+
+    /**
+     * Strip sensitive modUser fields (password hashes, salts, session
+     * data) from result rows so they never reach chunks or raw data
+     * output, unless pdotools_remove_user_sensitive_data is disabled.
+     *
+     * @param array $rows
+     *
+     * @return array
+     */
+    public function cleanSensitiveUserFields($rows = array())
+    {
+        if (empty($rows)
+            || empty($this->config['class'])
+            || !is_a($this->config['class'], 'modUser', true)
+            || !$this->modx->getOption('pdotools_remove_user_sensitive_data', null, true)
+        ) {
+            return $rows;
+        }
+
+        $sensitive = array_flip(self::SENSITIVE_USER_FIELDS);
+        $removed = false;
+        foreach ($rows as $key => $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            foreach (array_keys($row) as $field) {
+                // Match bare and aliased keys (e.g. "modUser.password").
+                $normalized = strtolower(str_replace('`', '', (string)$field));
+                $dotPos = strrpos($normalized, '.');
+                if ($dotPos !== false) {
+                    $normalized = substr($normalized, $dotPos + 1);
+                }
+                if (isset($sensitive[$normalized])) {
+                    unset($row[$field]);
+                    $removed = true;
+                }
+            }
+            $rows[$key] = $row;
+        }
+        if ($removed) {
+            $this->addTime('Removed sensitive modUser fields from the results');
+            if (!self::$warnedSensitiveUserFields) {
+                self::$warnedSensitiveUserFields = true;
+                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Sensitive modUser fields were removed from the output. Set the pdotools_remove_user_sensitive_data system setting to 0 to disable this protection.');
+            }
         }
 
         return $rows;
