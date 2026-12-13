@@ -103,6 +103,37 @@ class SnippetPdoResourcesTest extends ModxTestCase
     }
 
     /**
+     * In data mode toPlaceholder must receive the rows array instead of
+     * the snippet returning it directly (#431).
+     */
+    public function testDataToPlaceholder()
+    {
+        $parent = $this->createDocument(array(
+            'pagetitle' => '__test431_parent',
+            'alias' => '__test431-parent',
+            'parent' => 0,
+        ));
+        $this->createDocument(array(
+            'pagetitle' => '__test431_child',
+            'alias' => '__test431-child',
+            'parent' => (int)$parent->get('id'),
+        ));
+        $this->refreshModx();
+
+        $returned = $this->runSnippet('pdoResources', array(
+            'parents' => (int)$parent->get('id'),
+            'return' => 'data',
+            'toPlaceholder' => 'resourcesData431',
+        ));
+
+        $this->assertEmpty($returned);
+        $rows = $this->modx()->getPlaceholder('resourcesData431');
+        $this->assertIsArray($rows);
+        $this->assertCount(1, $rows);
+        $this->assertSame('__test431_child', $rows[0]['pagetitle']);
+    }
+
+    /**
      * A select without the primary key field must not raise undefined
      * index notices in checkPermissions (#448); rows are kept unchecked.
      */

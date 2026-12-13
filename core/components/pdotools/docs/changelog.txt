@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#431] [pdoUsers] [pdoResources] `&toPlaceholder` (and `&toSeparatePlaceholders`) now work in `return=data` mode instead of being bypassed by the early data return: the data array is set into the placeholder(s) and the snippet returns nothing, like the other modes.
 - [#429] [pdoFetch] `&sortby` now accepts the documented JSON forms: a list of field names (`["menuindex","pagetitle"]`), a list of `{property, direction}` objects and single-pair objects, as a JSON string or a PHP array, with directions optionally paired via a JSON/array `&sortdir`. Previously these produced `ORDER BY 1` constants or a TypeError on the direction cast.
 - [#425] [pdoCrumbs] The `tplMax` marker now appears only when the chain is actually longer than `&limit` (compared against the distinct ancestor count in `$ids`), instead of one item earlier due to the 1-based fetch index.
 - [#424] [pdoPage] Debug timings no longer leak into ajax JSON responses: with `&showLog` in ajax mode neither pdoPage's own log nor the element snippet's log is appended to the output sent to the connector.

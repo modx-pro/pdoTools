@@ -41,6 +41,16 @@ if ($pdoClass = $modx->loadClass($fqn, $path, false, true)) {
     return false;
 }
 $pdoFetch->addTime('pdoTools loaded');
+// Snapshot separate-placeholder keys so the whole rebuild below only
+// uses pieces from this call, not stale ones from earlier calls (#431).
+$separateKeysBefore = array();
+if (!empty($toSeparatePlaceholders)) {
+    foreach (array_keys($modx->placeholders) as $existingKey) {
+        if (strpos($existingKey, $toSeparatePlaceholders) === 0) {
+            $separateKeysBefore[$existingKey] = true;
+        }
+    }
+}
 $output = $pdoFetch->run();
 
 $log = '';
@@ -57,25 +67,64 @@ if (!empty($returnIds)) {
         return $output;
     }
 } elseif ($return === 'data') {
-    return $output;
-} elseif (!empty($toSeparatePlaceholders)) {
-    if (is_array($output)) {
-        $output['log'] = $log;
-        $modx->setPlaceholders($output, $toSeparatePlaceholders);
-    } else {
-        $modx->setPlaceholders(['output' => $output, 'log' => $log], $toSeparatePlaceholders);
+    // Placeholders work independently in data mode too (#431).
+    if (!empty($toPlaceholder)) {
+        $modx->setPlaceholder($toPlaceholder, $output);
+    }
+    if (!empty($toSeparatePlaceholders)) {
+        $separateOutput = (array)$output;
+        $separateOutput['log'] = $log;
+        $modx->setPlaceholders($separateOutput, $toSeparatePlaceholders);
+    }
+    if (empty($toPlaceholder) && empty($toSeparatePlaceholders)) {
+        return $output;
     }
 } else {
-    $output .= $log;
-
-    if (!empty($tplWrapper) && (!empty($wrapIfEmpty) || !empty($output))) {
-        $output = $pdoFetch->getChunk($tplWrapper, array_merge($additionalPlaceholders, ['output' => $output]),
+    // toPlaceholder and toSeparatePlaceholders are independent (#431):
+    // the whole output keeps its log suffix and wrapper, the separate
+    // pieces are the unwrapped per-key values. When pdoFetch already
+    // consumed toSeparatePlaceholders it returned '' with every
+    // placeholder set: do not overwrite them with the empty string.
+    $fetchHandledSeparate = ($output === '' && !empty($toSeparatePlaceholders));
+    $wholeOutput = is_array($output) ? $output : $output . $log;
+    if (!empty($tplWrapper) && (!empty($wrapIfEmpty) || !empty($wholeOutput))) {
+        $wholeOutput = $pdoFetch->getChunk($tplWrapper, array_merge($additionalPlaceholders, ['output' => $wholeOutput]),
             $pdoFetch->config['fastMode']);
     }
 
-    if (!empty($toPlaceholder)) {
-        $modx->setPlaceholder($toPlaceholder, $output);
-    } else {
-        return $output;
+    if ($fetchHandledSeparate) {
+        // pdoFetch set the separate placeholders (and an unwrapped whole
+        // one): give the separate set its log key and rebuild the whole
+        // output from the pieces so wrapper/log semantics match the
+        // whole-only path.
+        $modx->setPlaceholder($toSeparatePlaceholders . 'log', $log);
+        if (!empty($toPlaceholder)) {
+            $pieces = array();
+            foreach ($modx->placeholders as $placeholderKey => $placeholderValue) {
+                if (strpos($placeholderKey, $toSeparatePlaceholders) === 0 && !isset($separateKeysBefore[$placeholderKey])) {
+                    $pieceIndex = substr($placeholderKey, strlen($toSeparatePlaceholders));
+                    if (is_numeric($pieceIndex)) {
+                        $pieces[(int)$pieceIndex] = $placeholderValue;
+                    }
+                }
+            }
+            ksort($pieces);
+            $wholeOutput = implode($pdoFetch->config['outputSeparator'], $pieces) . $log;
+            if (!empty($tplWrapper) && (!empty($wrapIfEmpty) || !empty($wholeOutput))) {
+                $wholeOutput = $pdoFetch->getChunk($tplWrapper, array_merge($additionalPlaceholders, ['output' => $wholeOutput]),
+                    $pdoFetch->config['fastMode']);
+            }
+            $modx->setPlaceholder($toPlaceholder, $wholeOutput);
+        }
+    }
+    if (!$fetchHandledSeparate && !empty($toSeparatePlaceholders)) {
+        $separateOutput = is_array($output) ? $output : ['output' => $output];
+        $separateOutput['log'] = $log;
+        $modx->setPlaceholders($separateOutput, $toSeparatePlaceholders);
+    }
+    if (!$fetchHandledSeparate && !empty($toPlaceholder)) {
+        $modx->setPlaceholder($toPlaceholder, $wholeOutput);
+    } elseif (empty($toSeparatePlaceholders)) {
+        return $wholeOutput;
     }
 }
