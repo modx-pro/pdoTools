@@ -857,17 +857,87 @@ class pdoFetch extends pdoTools
                 );
             }
         } elseif (is_string($tmp)) {
-            $tmp = $tmp[0] == '{' || $tmp[0] == '['
-                ? json_decode($tmp, true)
-                : array($tmp => $this->config['sortdir']);
+            if ($tmp !== '' && ($tmp[0] == '{' || $tmp[0] == '[')) {
+                $decodedSorts = json_decode($tmp, true);
+                // Invalid JSON falls back to the plain field interpretation
+                // instead of leaving $tmp null for the code below.
+                $tmp = is_array($decodedSorts) ? $decodedSorts : array($tmp => $this->config['sortdir']);
+            } else {
+                $tmp = array($tmp => $this->config['sortdir']);
+            }
         }
+        // Normalize list forms to a field => direction map: a plain list
+        // of field names, a list of {property, direction} objects, and
+        // single-pair objects all mean the same thing (#429).
+        if (is_array($tmp)) {
+            $sortdirs = isset($this->config['sortdir']) ? $this->config['sortdir'] : 'ASC';
+            if (is_string($sortdirs) && strpos(trim($sortdirs), '[') === 0) {
+                $decodedDirs = json_decode($sortdirs, true);
+                if (is_array($decodedDirs)) {
+                    $sortdirs = $decodedDirs;
+                }
+            }
+            $normalizedSorts = array();
+            $sortIndex = 0;
+            $pickDirection = function ($explicit, $index) use ($sortdirs) {
+                if (is_string($explicit) && strpos(trim($explicit), '[') === 0) {
+                    $decodedExplicit = json_decode($explicit, true);
+                    $explicit = is_array($decodedExplicit) && isset($decodedExplicit[$index])
+                        ? $decodedExplicit[$index]
+                        : null;
+                }
+                if (is_scalar($explicit) && (string)$explicit !== '') {
+                    return (string)$explicit;
+                }
+                if (is_array($sortdirs) && isset($sortdirs[$index]) && is_scalar($sortdirs[$index])) {
+                    return (string)$sortdirs[$index];
+                }
+
+                return is_scalar($sortdirs) && (string)$sortdirs !== '' ? (string)$sortdirs : 'ASC';
+            };
+            foreach ($tmp as $sortKey => $sortValue) {
+                if (is_int($sortKey)) {
+                    if (is_array($sortValue)) {
+                        $field = null;
+                        $direction = null;
+                        if (isset($sortValue['property'])) {
+                            $field = $sortValue['property'];
+                            $direction = isset($sortValue['direction']) ? $sortValue['direction'] : null;
+                        } else {
+                            foreach ($sortValue as $pairField => $pairDirection) {
+                                $normalizedSorts[$pairField] = $pickDirection($pairDirection, $sortIndex);
+                            }
+                        }
+                        if ($field !== null && is_scalar($field)) {
+                            $normalizedSorts[$field] = $pickDirection($direction, $sortIndex);
+                        }
+                    } elseif (is_scalar($sortValue) && (string)$sortValue !== '' && !is_numeric($sortValue)) {
+                        $normalizedSorts[$sortValue] = $pickDirection(null, $sortIndex);
+                    }
+                } else {
+                    $normalizedSorts[$sortKey] = $pickDirection($sortValue, $sortIndex);
+                }
+                $sortIndex++;
+            }
+            $tmp = $normalizedSorts;
+        }
+
         if (!empty($this->config['sortbyTV']) && !array_key_exists($this->config['sortbyTV'], $tmp)) {
-            $tmp2[$this->config['sortbyTV']] = !empty($this->config['sortdirTV'])
+            $tvDirection = !empty($this->config['sortdirTV'])
                 ? $this->config['sortdirTV']
                 : (!empty($this->config['sortdir'])
                     ? $this->config['sortdir']
                     : 'ASC'
                 );
+            if (is_string($tvDirection) && strpos(trim($tvDirection), '[') === 0) {
+                $decodedTvDirection = json_decode($tvDirection, true);
+                $tvDirection = is_array($decodedTvDirection) && isset($decodedTvDirection[0])
+                    ? $decodedTvDirection[0]
+                    : 'ASC';
+            } elseif (is_array($tvDirection)) {
+                $tvDirection = isset($tvDirection[0]) ? $tvDirection[0] : 'ASC';
+            }
+            $tmp2[$this->config['sortbyTV']] = is_scalar($tvDirection) ? (string)$tvDirection : 'ASC';
             $tmp = array_merge($tmp2, $tmp);
             if (!empty($this->config['sortbyTVType'])) {
                 $tv = strtolower($this->config['sortbyTV']);
@@ -977,7 +1047,7 @@ class pdoFetch extends pdoTools
                 }
             });
             $sortby = implode(',', $tmp);
-            if (!in_array(strtoupper($sortdir), array('ASC', 'DESC', ''), true)) {
+            if (!is_string($sortdir) || !in_array(strtoupper($sortdir), array('ASC', 'DESC', ''), true)) {
                 $sortdir = 'ASC';
             }
 

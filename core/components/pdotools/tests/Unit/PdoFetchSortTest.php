@@ -235,4 +235,79 @@ class PdoFetchSortTest extends TestCase
         $this->assertSame($first, $fetch->config['where']);
         $this->assertSame('color', $fetch->config['includeTVs']);
     }
+
+    /**
+     * @param array $config
+     * @return array<string,string> column => direction
+     */
+    protected function sortsOf(array $config)
+    {
+        $query = $this->makeQuery();
+        $fetch = $this->makePdoFetch($config, $query, 'id', $this->makeModxStub());
+        $fetch->addSort();
+
+        $sorts = array();
+        foreach ($query->query['sortby'] as $sort) {
+            $sorts[$sort['column']] = $sort['direction'];
+        }
+
+        return $sorts;
+    }
+
+    public function testSortbyJsonListOfFields()
+    {
+        $this->assertSame(
+            array('modResource.menuindex' => 'DESC', 'modResource.pagetitle' => 'DESC'),
+            $this->sortsOf(array('class' => 'modResource', 'sortby' => '["menuindex","pagetitle"]', 'sortdir' => 'DESC'))
+        );
+    }
+
+    public function testSortbyJsonPropertyDirectionObjects()
+    {
+        $this->assertSame(
+            array('modResource.menuindex' => 'DESC', 'modResource.pagetitle' => 'ASC'),
+            $this->sortsOf(array(
+                'class' => 'modResource',
+                'sortby' => '[{"property":"menuindex","direction":"DESC"},{"property":"pagetitle","direction":"ASC"}]',
+            ))
+        );
+    }
+
+    public function testSortbyPhpArrayOfObjects()
+    {
+        $this->assertSame(
+            array('modResource.menuindex' => 'DESC', 'modResource.pagetitle' => 'ASC'),
+            $this->sortsOf(array(
+                'class' => 'modResource',
+                'sortby' => array(
+                    array('property' => 'menuindex', 'direction' => 'DESC'),
+                    array('pagetitle' => 'ASC'),
+                ),
+            ))
+        );
+    }
+
+    public function testSortdirPairedJsonArray()
+    {
+        $this->assertSame(
+            array('modResource.menuindex' => 'DESC', 'modResource.pagetitle' => 'ASC'),
+            $this->sortsOf(array(
+                'class' => 'modResource',
+                'sortby' => '["menuindex","pagetitle"]',
+                'sortdir' => '["DESC","ASC"]',
+            ))
+        );
+    }
+
+    public function testSortdirPairedPhpArray()
+    {
+        $this->assertSame(
+            array('modResource.menuindex' => 'DESC', 'modResource.pagetitle' => 'ASC'),
+            $this->sortsOf(array(
+                'class' => 'modResource',
+                'sortby' => array('menuindex', 'pagetitle'),
+                'sortdir' => array('DESC', 'ASC'),
+            ))
+        );
+    }
 }
