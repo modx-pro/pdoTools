@@ -79,6 +79,45 @@ class PdoFetchSortTest extends TestCase
         $this->assertSame(array('modResource.pagetitle'), $columns);
     }
 
+    /**
+     * A direction embedded in the sortby string itself is honoured
+     * instead of getting a second defaulted one appended (#311).
+     */
+    public function testEmbeddedDirectionIsHonoured()
+    {
+        $query = $this->makeQuery();
+        $fetch = $this->makePdoFetch(array(
+            'class' => 'modResource',
+            'sortby' => 'pagetitle desc',
+            'sortdir' => '',
+        ), $query, 'id', $this->makeModxStub());
+        $fetch->addSort();
+
+        $this->assertSame(
+            array(array('column' => 'modResource.pagetitle', 'direction' => 'DESC')),
+            $query->query['sortby']
+        );
+    }
+
+    /**
+     * An explicit sortdir wins over an embedded direction (#311).
+     */
+    public function testExplicitDirectionWinsOverEmbedded()
+    {
+        $query = $this->makeQuery();
+        $fetch = $this->makePdoFetch(array(
+            'class' => 'modResource',
+            'sortby' => 'pagetitle desc',
+            'sortdir' => 'ASC',
+        ), $query, 'id', $this->makeModxStub());
+        $fetch->addSort();
+
+        $this->assertSame(
+            array(array('column' => 'modResource.pagetitle', 'direction' => 'ASC')),
+            $query->query['sortby']
+        );
+    }
+
     public function testCaseVariantOfValidFieldIsNotReplaced()
     {
         $columns = $this->sortColumns(array('class' => 'modResource', 'sortby' => 'PublishedOn'));

@@ -794,7 +794,7 @@ class pdoFetch extends pdoTools
                 } else {
                     $alias = $class;
                 }
-                if (is_string($fields) && !preg_match('/\b' . $alias . '\b|\bAS\b|\(|`/i',
+                if (is_string($fields) && !preg_match('/\b' . $alias . '\b|\bAS\b|\bDISTINCT\b|\(|`/i',
                         $fields) && isset($this->modx->map[$class])
                 ) {
                     if ($fields == 'all' || $fields == '*' || empty($fields)) {
@@ -805,15 +805,51 @@ class pdoFetch extends pdoTools
                     }
                 }
 
+                // A bare "DISTINCT field" list must be qualified,
+                // otherwise xPDO quotes the whole string as a single
+                // identifier (#311).
+                if (is_string($fields)) {
+                    $fields = preg_replace_callback('/^\\s*DISTINCT\\s+([A-Za-z_][\\w]*|\\*)(?![\\w.])/i', function ($matches) use ($alias) {
+                        return 'DISTINCT ' . $alias . '.' . $matches[1];
+                    }, $fields, 1);
+                }
+
                 if (is_string($fields) && strpos($fields, '(') !== false) {
-                    // Commas in functions
-                    $fields = preg_replace_callback('/\(.*?\)/', function($matches) {
-                        return str_replace(",", "|", $matches[0]);
-                    }, $fields);
-                    $fields = explode(',', $fields);
-                    foreach ($fields as &$field) {
-                        $field = str_replace('|', ',', $field);
+                    // Commas in functions: protect them at any nesting
+                    // depth — a first-level regexp cuts nested calls
+                    // like IF(SUM(x)/COUNT(*),1,0) apart (#311).
+                    $protected = '';
+                    $depth = 0;
+                    $inQuote = false;
+                    $length = strlen($fields);
+                    for ($i = 0; $i < $length; $i++) {
+                        $ch = $fields[$i];
+                        if ($inQuote) {
+                            if ($ch === "'") {
+                                // SQL escapes a quote by doubling it.
+                                if ($i + 1 < $length && $fields[$i + 1] === "'") {
+                                    $protected .= "''";
+                                    $i++;
+                                    continue;
+                                }
+                                $inQuote = false;
+                            }
+                        } elseif ($ch === "'") {
+                            $inQuote = true;
+                        } elseif ($ch === '(') {
+                            $depth++;
+                        } elseif ($ch === ')') {
+                            $depth = max(0, $depth - 1);
+                        } elseif ($ch === ',' && $depth > 0) {
+                            $ch = "\x1F";
+                        }
+                        $protected .= $ch;
                     }
+                    $fields = explode(',', $protected);
+                    foreach ($fields as &$field) {
+                        $field = str_replace("\x1F", ',', $field);
+                    }
+                    unset($field);
                     $this->query->select($fields);
                     $this->addTime('Added selection of <b>' . $class . '</b>: <small>' . str_replace('`' . $alias . '`.',
                             '', implode(',', $fields)) . '</small>', microtime(true) - $time);
@@ -901,6 +937,17 @@ class pdoFetch extends pdoTools
             }
             $normalizedSorts = array();
             $sortIndex = 0;
+            // Splits a trailing embedded ASC/DESC off a field name.
+            $extractEmbedded = function ($field) {
+                if (is_string($field) && preg_match('/\s+(ASC|DESC)\s*$/i', $field, $embeddedMatch, PREG_OFFSET_CAPTURE)) {
+                    return array(
+                        trim(substr($field, 0, $embeddedMatch[0][1])),
+                        strtoupper($embeddedMatch[1][0]),
+                    );
+                }
+
+                return array($field, null);
+            };
             $pickDirection = function ($explicit, $index) use ($sortdirs) {
                 if (is_string($explicit) && strpos(trim($explicit), '[') === 0) {
                     $decodedExplicit = json_decode($explicit, true);
@@ -918,6 +965,27 @@ class pdoFetch extends pdoTools
                 return is_scalar($sortdirs) && (string)$sortdirs !== '' ? (string)$sortdirs : 'ASC';
             };
             foreach ($tmp as $sortKey => $sortValue) {
+                // A trailing ASC/DESC in the sortby string itself is an
+                // embedded direction: honour it instead of appending a
+                // second, defaulted one ("col desc ASC" is invalid SQL,
+                // #311/#429 regression).
+                $embeddedDirection = null;
+                if (is_string($sortKey)) {
+                    list($sortKey, $embeddedDirection) = $extractEmbedded($sortKey);
+                }
+                $hasExplicitDirection = false;
+                if (is_scalar($sortValue) && (string)$sortValue !== '') {
+                    $hasExplicitDirection = true;
+                    if (is_string($sortValue) && strpos(trim($sortValue), '[') === 0) {
+                        $decodedValue = json_decode($sortValue, true);
+                        $hasExplicitDirection = is_array($decodedValue) && isset($decodedValue[$sortIndex])
+                            && is_scalar($decodedValue[$sortIndex]) && (string)$decodedValue[$sortIndex] !== '';
+                    }
+                }
+                if (!$hasExplicitDirection) {
+                    $hasExplicitDirection = (is_array($sortdirs) && isset($sortdirs[$sortIndex]) && is_scalar($sortdirs[$sortIndex]) && (string)$sortdirs[$sortIndex] !== '')
+                        || (is_scalar($sortdirs) && trim((string)$sortdirs) !== '');
+                }
                 if (is_int($sortKey)) {
                     if (is_array($sortValue)) {
                         $field = null;
@@ -927,17 +995,36 @@ class pdoFetch extends pdoTools
                             $direction = isset($sortValue['direction']) ? $sortValue['direction'] : null;
                         } else {
                             foreach ($sortValue as $pairField => $pairDirection) {
-                                $normalizedSorts[$pairField] = $pickDirection($pairDirection, $sortIndex);
+                                list($pairField, $embeddedDirection) = $extractEmbedded((string)$pairField);
+                                $resolvedDirection = $pickDirection($pairDirection, $sortIndex);
+                                if ($embeddedDirection !== null && !$hasExplicitDirection) {
+                                    $resolvedDirection = $embeddedDirection;
+                                }
+                                $normalizedSorts[$pairField] = $resolvedDirection;
                             }
                         }
                         if ($field !== null && is_scalar($field)) {
-                            $normalizedSorts[$field] = $pickDirection($direction, $sortIndex);
+                            list($field, $embeddedDirection) = $extractEmbedded((string)$field);
+                            $resolvedDirection = $pickDirection($direction, $sortIndex);
+                            if ($embeddedDirection !== null && !$hasExplicitDirection) {
+                                $resolvedDirection = $embeddedDirection;
+                            }
+                            $normalizedSorts[$field] = $resolvedDirection;
                         }
                     } elseif (is_scalar($sortValue) && (string)$sortValue !== '' && !is_numeric($sortValue)) {
-                        $normalizedSorts[$sortValue] = $pickDirection(null, $sortIndex);
+                        list($field, $embeddedDirection) = $extractEmbedded((string)$sortValue);
+                        $resolvedDirection = $pickDirection(null, $sortIndex);
+                        if ($embeddedDirection !== null && !$hasExplicitDirection) {
+                            $resolvedDirection = $embeddedDirection;
+                        }
+                        $normalizedSorts[$field] = $resolvedDirection;
                     }
                 } else {
-                    $normalizedSorts[$sortKey] = $pickDirection($sortValue, $sortIndex);
+                    $direction = $pickDirection($sortValue, $sortIndex);
+                    if ($embeddedDirection !== null && !$hasExplicitDirection) {
+                        $direction = $embeddedDirection;
+                    }
+                    $normalizedSorts[$sortKey] = $direction;
                 }
                 $sortIndex++;
             }
@@ -1658,6 +1745,7 @@ class pdoFetch extends pdoTools
 
         $time = microtime(true);
         $tvs = implode('|', array_keys($this->config['tvsJoin']));
+        $tvPattern = '/`?\b(' . $tvs . ')\b`?/i';
 
         $sorts = array();
         foreach ($array as $k => $v) {
@@ -1665,12 +1753,12 @@ class pdoFetch extends pdoTools
                 return '`TV' . strtolower($matches[1]). '`.`value`';
             };
             if (is_numeric($k) && is_string($v)) {
-                $tmp = preg_replace_callback('/\b(' . $tvs . ')\b/i', $callback, $v);
+                $tmp = preg_replace_callback($tvPattern, $callback, $v);
                 $sorts[$k] = $tmp;
             } elseif (is_numeric($k) && is_array($v)) {
                 $sorts[$k] = $this->replaceTVCondition($v);
             } else {
-                $tmp = preg_replace_callback('/\b(' . $tvs . ')\b/i', $callback, $k);
+                $tmp = preg_replace_callback($tvPattern, $callback, $k);
                 $sorts[$tmp] = $v;
             }
         }
