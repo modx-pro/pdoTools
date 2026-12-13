@@ -173,12 +173,14 @@ class pdoTools
      * Add new record to time log
      *
      * @param $message
-     * @param null $delta
+     * @param int|float|string|null $delta Explicit delta in seconds (0 is a real zero); null or non-numeric means measure it
      */
     public function addTime($message, $delta = null)
     {
         $time = microtime(true);
-        if (!$delta) {
+        // Only an absent/non-numeric delta means "measure it": an
+        // explicit 0 is a real zero delta (#446).
+        if (!is_numeric($delta)) {
             $delta = $time - $this->time;
         }
 
