@@ -1256,7 +1256,13 @@ class pdoFetch extends pdoTools
             $this->addTime('prepareTVs/processTVs=1 requested without includeTVs: nothing prepared');
             if (!self::$warnedPrepareTvAll) {
                 self::$warnedPrepareTvAll = true;
-                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] prepareTVs/processTVs=1 without includeTVs: no TVs are prepared. Specify includeTVs to prepare TVs.');
+                // WARN, not ERROR (#513): prepareTVs=1 is the pdoResources
+                // snippet default, so an ERROR line would fire on healthy
+                // default calls. Tradeoff vs the deliberate-ERROR warnings
+                // in pdotools.class.php: at the default log_level=1 this
+                // line is filtered from error.log and stays visible only
+                // in timings above; raise log_level to see it in the log.
+                $this->modx->log(modX::LOG_LEVEL_WARN, '[pdoTools] prepareTVs/processTVs=1 without includeTVs: no TVs are prepared. Specify includeTVs to prepare TVs.');
             }
         }
 
