@@ -62,6 +62,8 @@ if (!empty($parents) && (is_string($parents) || is_array($parents))) {
 } else {
     $ids = $pdoFetch->getCollection('modResource', ['parent' => $resource->parent], $params);
 }
+// getCollection may drop rows in checkPermissions, leaving sparse keys.
+$ids = array_values((array)$ids);
 
 $found = false;
 $prev = $next = [];
@@ -80,20 +82,34 @@ foreach ($ids as $v) {
 }
 $prev = array_splice($prev, $limit * -1);
 if (!empty($loop)) {
-    // With an unlimited (or large) limit the wrap candidate is already
-    // present on the opposite side: adding it again would duplicate the
-    // id and the prev-first classification below would steal it (#433).
-    if (!count($prev)) {
-        $v = end($ids);
-        if (!in_array($v['id'], $next)) {
-            $prev[] = $v['id'];
-        }
-    } else {
-        if (!count($next)) {
-            $v = reset($ids);
-            if (!in_array($v['id'], $prev)) {
-                $next[] = $v['id'];
+    // Fill a short side from the opposite end of the sibling list, up
+    // to $limit elements, skipping the resource itself and ids that are
+    // already selected (#434). With an unlimited (or large) limit the
+    // wrap candidates are already present on the opposite side, so
+    // nothing is added twice (#433).
+    $selectedIds = array_merge($prev, $next);
+    if (count($prev) < $limit) {
+        $wrapPrev = array();
+        for ($i = count($ids) - 1; $i >= 0 && count($prev) + count($wrapPrev) < $limit; $i--) {
+            $candidateId = $ids[$i]['id'];
+            if ($candidateId == $id || in_array($candidateId, $selectedIds)) {
+                continue;
             }
+            $wrapPrev[] = $candidateId;
+            $selectedIds[] = $candidateId;
+        }
+        $prev = array_merge(array_reverse($wrapPrev), $prev);
+    }
+    if (count($next) < $limit) {
+        foreach ($ids as $v) {
+            if (count($next) >= $limit) {
+                break;
+            }
+            if ($v['id'] == $id || in_array($v['id'], $selectedIds)) {
+                continue;
+            }
+            $next[] = $v['id'];
+            $selectedIds[] = $v['id'];
         }
     }
 }
