@@ -75,19 +75,23 @@ class FenomX extends Fenom
      */
     public function setCompileDir($dir)
     {
-        $dir = str_replace(MODX_CORE_PATH, '', $dir);
-        $path = MODX_CORE_PATH;
-        $tmp = explode('/', trim($dir, '/'));
-        foreach ($tmp as $v) {
-            if (!empty($v)) {
-                $path .= $v . '/';
-            }
-            if (!file_exists($path)) {
-                mkdir($path);
-            }
+        // Use the given directory as is: rebuilding it under
+        // MODX_CORE_PATH silently moved compile dirs outside the core
+        // (e.g. /var/cache/pdotools) back inside it, ignoring the
+        // pdotools_cache_path setting (#452). Relative paths keep the
+        // historical core-anchored meaning.
+        $windowsAbsolute = (bool)preg_match('#^([a-zA-Z]:[\\\\/]|\\\\)#', $dir);
+        if (!$windowsAbsolute && (strpos($dir, '/') !== 0 || strpos(trim($dir, '/'), '/') === false)) {
+            // Relative paths (and a pathological root-only "/file" from
+            // an empty cachePath) keep the historical core anchor.
+            $dir = MODX_CORE_PATH . ltrim($dir, '/');
+        }
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
+            // Creation failed (permissions/race): the parent check
+            // below reports it as not writable.
         }
 
-        return parent::setCompileDir($path);
+        return parent::setCompileDir($dir);
     }
 
 
