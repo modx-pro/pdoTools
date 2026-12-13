@@ -50,4 +50,50 @@ class SnippetPdoResourcesTest extends ModxTestCase
         // Fallback sorts by PK with the snippet default direction (DESC).
         $this->assertSame('__test_368_b,__test_368_a', $output);
     }
+
+    /**
+     * checkPermissions must use the class primary key, not a hardcoded
+     * 'id' field (#448): modNamespace has PK 'name'.
+     */
+    public function testCheckPermissionsWithNonIdPrimaryKey()
+    {
+        $this->createObject('modNamespace', array('name' => '__test448_ns'));
+
+        $output = $this->runSnippet('pdoResources', array(
+            'class' => 'modNamespace',
+            'where' => array('name' => '__test448_ns'),
+            'checkPermissions' => 'load',
+            'tpl' => '@INLINE [[+name]]',
+        ));
+
+        $this->assertSame('__test448_ns', $output);
+    }
+
+    /**
+     * A select without the primary key field must not raise undefined
+     * index notices in checkPermissions (#448); rows are kept unchecked.
+     */
+    public function testCheckPermissionsWithoutPkInSelect()
+    {
+        $parent = $this->createDocument(array(
+            'pagetitle' => '__test448_parent',
+            'alias' => '__test448-parent',
+            'parent' => 0,
+        ));
+        $this->createDocument(array(
+            'pagetitle' => '__test448_child',
+            'alias' => '__test448-child',
+            'parent' => (int)$parent->get('id'),
+        ));
+        $this->refreshModx();
+
+        $output = $this->runSnippet('pdoResources', array(
+            'parents' => (int)$parent->get('id'),
+            'select' => 'pagetitle',
+            'checkPermissions' => 'load',
+            'tpl' => '@INLINE [[+pagetitle]]',
+        ));
+
+        $this->assertSame('__test448_child', $output);
+    }
 }

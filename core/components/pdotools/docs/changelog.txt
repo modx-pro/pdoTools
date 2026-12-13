@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#448] [pdoFetch] `checkPermissions()` now uses the actual primary key of the fetched class instead of a hardcoded `id`, so classes with a different PK (e.g. `modNamespace` with `name`) and selects without the PK field no longer raise undefined-index warnings. Rows without a PK (selects that omit it) are kept unchecked and noted in the timings.
 - [#438] [pdoField] `&ultimate` without `&top`/`&topLevel` is no longer silently ignored: the parent-climbing block now also runs for ultimate alone, climbing to the root ancestor as expected.
 - [#437] [pdoNeighbors] `&toPlaceholder` is no longer silently ignored when `&toSeparatePlaceholders` is also given: both placeholder modes are now honoured together in chunks and data output.
 - [#436] [pdoFetch] An array `&parents` value (programmatic calls) no longer reaches `explode()` in additionalConditions and TypeErrors on PHP 8; array values are normalized like the string form. pdoNeighbors normalizes array parents the same way before its own parent handling.

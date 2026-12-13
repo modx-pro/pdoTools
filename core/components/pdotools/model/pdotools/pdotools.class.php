@@ -1305,13 +1305,51 @@ class pdoTools
             ? $this->modx->getPlaceholder($this->config['totalVar'])
             : 0;
 
+        if (empty($this->config['class'])) {
+            $this->addTime('Permissions were not checked: no class configured');
+
+            return $rows;
+        }
+        $pk = $this->modx->getPK($this->config['class']);
+        $pkFields = $pk === null ? array() : (array)$pk;
+        $warnedMissingPk = false;
         foreach ($rows as $key => $row) {
+            if (empty($pkFields)) {
+                break;
+            }
+            if (is_array($row)) {
+                $pkValues = array();
+                $missing = false;
+                foreach ($pkFields as $pkField) {
+                    if (!isset($row[$pkField])) {
+                        $missing = true;
+                        break;
+                    }
+                    $pkValues[$pkField] = $row[$pkField];
+                }
+                if ($missing) {
+                    // No primary key in the row (e.g. a select without it):
+                    // the row cannot be permission-checked, keep it as-is.
+                    if (!$warnedMissingPk) {
+                        $warnedMissingPk = true;
+                        $this->addTime('Rows without the primary key (' . implode(',', $pkFields) . ') were not permission-checked');
+                    }
+                    continue;
+                }
+            } elseif (is_scalar($row) && count($pkFields) === 1) {
+                // Scalar rows (e.g. an ids list) carry the PK value itself.
+                $pkValues = array($pkFields[0] => $row);
+            } else {
+                continue;
+            }
             /** @var modAccessibleObject $object */
             $object = $this->modx->newObject($this->config['class']);
-            $object->_fields['id'] = $row['id'];
+            foreach ($pkValues as $pkField => $pkValue) {
+                $object->_fields[$pkField] = $pkValue;
+            }
             if ($object instanceof modAccessibleObject && !$object->checkPolicy($permissions)) {
                 unset($rows[$key]);
-                $this->addTime($this->config['class'] . ' #' . $row['id'] . ' was excluded from results, because you do not have enough permissions');
+                $this->addTime($this->config['class'] . ' #' . implode(',', $pkValues) . ' was excluded from results, because you do not have enough permissions');
                 $total--;
             }
         }
