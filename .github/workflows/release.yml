@@ -61,6 +61,9 @@ jobs:
         working-directory: core/components/pdotools
         run: composer install --no-dev --no-interaction --prefer-dist
 
+      - name: Strip tests from package tree
+        run: PDOTOOLS_STRIP_TESTS=1 php _build/build.prepare.php
+
       - name: Download MODX 2.8.8-pl
         run: |
           curl -fsSL -o modx.zip https://modx.s3.amazonaws.com/releases/2.8.8/modx-2.8.8-pl.zip
@@ -140,6 +143,27 @@ jobs:
                       sys.exit(1)
                   print(f'OK: {name} has no namespaced xPDOObjectVehicle')
           print('package ready:', zpath)
+          PY
+
+      - name: Verify security patch in transport package
+        run: |
+          python3 - <<'PY'
+          import glob, sys, zipfile
+          zpath = glob.glob('_packages/pdotools-*.transport.zip')[0]
+          checks = {
+              'src/Fenom/Template.php': b'function commentSafe',
+              'src/Fenom/Provider.php': b'function _isInside',
+          }
+          with zipfile.ZipFile(zpath) as zf:
+              for suffix, needle in checks.items():
+                  names = [n for n in zf.namelist() if n.endswith(suffix)]
+                  if not names:
+                      print(f'ERROR: {suffix} missing in {zpath}', file=sys.stderr)
+                      sys.exit(1)
+                  if needle not in zf.read(names[0]):
+                      print(f'ERROR: {needle!r} missing in {names[0]} (security patch #511 not applied)', file=sys.stderr)
+                      sys.exit(1)
+                  print(f'OK: {names[0]} carries the security patch')
           PY
 
       - name: Prepare release notes

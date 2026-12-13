@@ -3,7 +3,11 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
-## [2.14.1-pl] - 2026-09-01
+## [2.14.1-pl] - 2026-12-13
+
+### Security
+
+- [#511] [Fenom] Backported the Fenom 3.1.1 security fixes to the bundled Fenom 2.12.1: `Template::commentSafe()` escapes breakable comment sequences in compiled-template comments (CVE-2021-46433 / GHSA-674v-3g2w-84gx — a template name or tag source containing `*/` used to close the compiler's PHP comment and run the following text as PHP even with `pdotools_fenom_php=0`), and `Provider::_isInside()` confines file templates to the elements directory including the trailing separator, so a sibling directory (`templates_evil/`) is no longer readable via `file:../templates_evil/...`. Templates compiled before the upgrade are not reused: the Fenom compile id and the eval cache keys are versioned, and the compiled-templates directory is cleared on install/upgrade. The 2.14.x line remains the supported line for PHP 7.4–8.1 hosts; Fenom 3 is planned for 2.15.0 (PHP 8.1+).
 
 ### Fixed
 
