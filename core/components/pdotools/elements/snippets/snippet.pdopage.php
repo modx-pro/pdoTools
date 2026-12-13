@@ -70,6 +70,12 @@ $isAjax = !empty($scriptProperties['ajax']) && !empty($_SERVER['HTTP_X_REQUESTED
 if ($isAjax && !isset($_REQUEST[$pageVarKey])) {
     return;
 }
+// In ajax mode the element output goes into the JSON response: the
+// element snippet's own showLog dump must not leak there either (#424).
+// Done before any cache lookup so read/write cache keys stay in sync.
+if ($isAjax) {
+    $scriptProperties['showLog'] = 0;
+}
 
 /** @var pdoPage $pdoPage */
 $fqn = $modx->getOption('pdoPage.class', null, 'pdotools.pdopage', true);
@@ -229,7 +235,7 @@ if ($isAjax) {
     }
 }
 
-if ($modx->user->hasSessionContext('mgr') && !empty($showLog)) {
+if (!$isAjax && $modx->user->hasSessionContext('mgr') && !empty($showLog)) {
     $data['output'] .= '<pre class="pdoPageLog">' . print_r($pdoPage->pdoTools->getTime(), 1) . '</pre>';
 }
 

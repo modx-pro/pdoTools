@@ -4,7 +4,8 @@
  * terminates with exit(json_encode(...)), so it cannot be exercised
  * in the phpunit process itself.
  *
- * Usage: php ajax-pdopage-runner.php <parentId> <page> <ajaxMode> <outputSeparator>
+ * Usage: php ajax-pdopage-runner.php <parentId> <page> <ajaxMode> <outputSeparator> [showLog]
+ * A numeric showLog argument also enables a simulated manager session.
  * Requires MODX_TEST_BASE pointing at an installed MODX 2.8 tree with
  * the pdoTools transport installed.
  */
@@ -59,6 +60,17 @@ $properties = array(
 // '__DEFAULT__' omits the property entirely (config fallback path).
 if (isset($argv[4]) && $argv[4] !== '__DEFAULT__') {
     $properties['outputSeparator'] = $argv[4];
+}
+if (isset($argv[5]) && $argv[5] !== '__DEFAULT__') {
+    $properties['showLog'] = (int)$argv[5];
+    // Simulate a manager session so showLog branches are taken (#424).
+    // NOTE: the legacy mgrValidated flag alone recurses infinitely in
+    // modUser::getSessionContexts(); set the context tokens directly.
+    $_SESSION['modx.user.contextTokens'] = array('mgr' => 1);
+    $mgrUser = $modx->getObject('modUser', 1);
+    if ($mgrUser) {
+        $modx->user = $mgrUser;
+    }
 }
 
 $result = $modx->runSnippet('pdoPage', $properties);
