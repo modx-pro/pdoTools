@@ -9,6 +9,10 @@ if (!empty($returnIds)) {
 } elseif (!isset($return)) {
     $scriptProperties['return'] = $return = 'chunks';
 }
+$return = strtolower((string)$return);
+if (isset($scriptProperties['return'])) {
+    $scriptProperties['return'] = $return;
+}
 
 // Adding extra parameters into special place so we can put them in a results
 /** @var modSnippet $snippet */

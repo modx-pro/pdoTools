@@ -136,6 +136,47 @@ class SnippetPdoFieldTest extends ModxTestCase
     }
 
     /**
+     * includeTVList together with includeTVs must union both lists
+     * instead of silently dropping the alias values (#414).
+     */
+    public function testIncludeTVListUnionsWithIncludeTVs()
+    {
+        $parent = $this->createDocument(array(
+            'pagetitle' => '__test414_parent',
+            'alias' => '__test414-parent',
+            'parent' => 0,
+        ));
+        $child = $this->createDocument(array(
+            'pagetitle' => '__test414_child',
+            'alias' => '__test414-child',
+            'parent' => (int)$parent->get('id'),
+        ));
+        $childId = (int)$child->get('id');
+        $tvA = $this->makeTv('probe414x437a');
+        $tvB = $this->makeTv('probe414x437b');
+        foreach (array(array($tvA, 'VAL_A'), array($tvB, 'VAL_B')) as $pair) {
+            $this->createObject('modTemplateVarResource', array(
+                'contentid' => $childId,
+                'tmplvarid' => $pair[0],
+                'value' => $pair[1],
+            ));
+        }
+        $this->refreshModx();
+
+        $rows = $this->runSnippet('pdoResources', array(
+            'parents' => (int)$parent->get('id'),
+            'includeTVs' => 'probe414x437a',
+            'includeTVList' => 'probe414x437b',
+            'return' => 'data',
+        ));
+
+        $this->assertIsArray($rows);
+        $this->assertCount(1, $rows);
+        $this->assertSame('VAL_A', $rows[0]['tv.probe414x437a']);
+        $this->assertSame('VAL_B', $rows[0]['tv.probe414x437b']);
+    }
+
+    /**
      * &ultimate without &top/&topLevel must climb to the root ancestor
      * instead of being silently ignored (#438).
      */

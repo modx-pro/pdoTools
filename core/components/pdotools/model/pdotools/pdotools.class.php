@@ -35,6 +35,10 @@ class pdoTools
     private static $warnedBangPrefix = false;
     /** @var boolean $warnedSensitiveUserFields Whether the sensitive-field cleanup was already logged in this process */
     private static $warnedSensitiveUserFields = false;
+    /** @var boolean $warnedReturnTpl Whether the deprecated return=tpl alias was already logged in this process */
+    protected static $warnedReturnTpl = false;
+    /** @var boolean $warnedCacheKeyAlias Whether the cache_key+cacheKey conflict was already logged in this process */
+    protected static $warnedCacheKeyAlias = false;
     /** @var array<string,IntlDateFormatter> Cached date formatters by locale|pattern */
     private static $dateFormatters = array();
     /** @var array Sensitive modUser fields stripped from result rows by default */
@@ -83,6 +87,10 @@ class pdoTools
             'elementsPath' => $this->modx->getOption('pdotools_elements_path', null, '{core_path}elements/', true),
             'cachePath' => $this->modx->getOption('pdotools_cache_path', null, '{core_path}cache/default/pdotools', true),
         ), $config);
+
+        if (isset($this->config['return']) && is_string($this->config['return'])) {
+            $this->config['return'] = strtolower($this->config['return']);
+        }
 
         if ($clean_timings) {
             $this->timings = array();
@@ -1795,6 +1803,11 @@ class pdoTools
         }
 
         if (!empty($options['cache_key'])) {
+            if (!empty($options['cacheKey']) && $options['cacheKey'] !== $options['cache_key'] && !self::$warnedCacheKeyAlias) {
+                self::$warnedCacheKeyAlias = true;
+                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Both cacheKey and cache_key are set with different values: cache_key takes precedence. Use the canonical cacheKey only.');
+            }
+
             return $options['cache_key'];
         } elseif (!empty($options['cacheKey'])) {
             return $options['cacheKey'];

@@ -72,6 +72,10 @@ class pdoFetch extends pdoTools
      */
     public function run()
     {
+        if (isset($this->config['return']) && strtolower((string)$this->config['return']) === 'tpl' && !self::$warnedReturnTpl) {
+            self::$warnedReturnTpl = true;
+            $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] return=tpl is a deprecated alias of return=chunks and will be removed in a future version.');
+        }
         $this->makeQuery();
         $this->addTVFilters();
         $this->addTVs();
@@ -1026,8 +1030,18 @@ class pdoFetch extends pdoTools
             trim($this->config['tvPrefix'])
             : '';
 
-        if (!empty($this->config['includeTVList']) && (empty($includeTVs) || is_numeric($includeTVs))) {
-            $this->config['includeTVs'] = $includeTVs = $this->config['includeTVList'];
+        if (!empty($this->config['includeTVList'])) {
+            if (empty($includeTVs) || is_numeric($includeTVs)) {
+                $this->config['includeTVs'] = $includeTVs = $this->config['includeTVList'];
+            } elseif (is_string($includeTVs)) {
+                // Both lists given: union them instead of silently
+                // dropping the alias values.
+                $merged = array_unique(array_merge(
+                    array_map('trim', explode(',', $includeTVs)),
+                    array_map('trim', explode(',', (string)$this->config['includeTVList']))
+                ));
+                $this->config['includeTVs'] = $includeTVs = implode(',', $merged);
+            }
         }
         if (!empty($this->config['sortbyTV'])) {
             $includeTVs .= empty($includeTVs)

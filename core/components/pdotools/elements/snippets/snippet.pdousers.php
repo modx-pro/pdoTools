@@ -7,6 +7,10 @@ if (!empty($returnIds)) {
 } elseif (!isset($return)) {
     $scriptProperties['return'] = $return = 'chunks';
 }
+$return = strtolower((string)$return);
+if (isset($scriptProperties['return'])) {
+    $scriptProperties['return'] = $return;
+}
 $fqn = $modx->getOption('pdoFetch.class', null, 'pdotools.pdofetch', true);
 $path = $modx->getOption('pdofetch_class_path', null, MODX_CORE_PATH . 'components/pdotools/model/', true);
 if ($pdoClass = $modx->loadClass($fqn, $path, false, true)) {

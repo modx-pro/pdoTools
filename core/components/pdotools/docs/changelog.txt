@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#414] [pdoTools] Parameter aliases are no longer silent: `return=tpl` logs a deprecation (use `chunks`), giving both `cacheKey` and `cache_key` different values logs that `cache_key` wins, and `includeTVList` is now merged with `includeTVs` instead of being dropped when both are set. `&return` values are also matched case-insensitively in snippet gates (`DATA` works like `data`).
 - [#448] [pdoFetch] `checkPermissions()` now uses the actual primary key of the fetched class instead of a hardcoded `id`, so classes with a different PK (e.g. `modNamespace` with `name`) and selects without the PK field no longer raise undefined-index warnings. Rows without a PK (selects that omit it) are kept unchecked and noted in the timings.
 - [#438] [pdoField] `&ultimate` without `&top`/`&topLevel` is no longer silently ignored: the parent-climbing block now also runs for ultimate alone, climbing to the root ancestor as expected.
 - [#437] [pdoNeighbors] `&toPlaceholder` is no longer silently ignored when `&toSeparatePlaceholders` is also given: both placeholder modes are now honoured together in chunks and data output.
