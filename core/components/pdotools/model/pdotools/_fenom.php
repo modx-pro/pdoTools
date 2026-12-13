@@ -618,6 +618,59 @@ class FenomX extends Fenom
             return preg_split($pattern, $value);
         };
 
+        // {cache 'name' lifetime=60}...{/cache} — memoize the block
+        // output in the MODX cache under a global 'fenomcache/'-prefixed
+        // key (names are static string literals; '/', '..' segments and
+        // backslashes are rejected, internal '/' is allowed). A cache
+        // miss is checked strictly (=== false || === null), so empty
+        // and '0' contents are cached correctly too. `lifetime` is in
+        // seconds (0 = no expiry) and may be given positionally.
+        $this->_actions['cache'] = [
+            'type'  => self::BLOCK_COMPILER,
+            'open'  => static function ($tokens, $scope) {
+                $name = false;
+                $scope->tpl->parsePlainArg($tokens, $name);
+                $params = [
+                    'lifetime' => 0,
+                ];
+                $params = $scope->tpl->parseParams($tokens, $params);
+                if (isset($params[0])) {
+                    $params['lifetime'] = $params[0];
+                }
+
+                if ($name === false || $name === '' || $name[0] === '/'
+                    || preg_match('#\\\\#', $name) || preg_match('#(^|/)\.\.(/|$)#', $name)
+                ) {
+                    throw new \RuntimeException("Invalid cache name");
+                }
+
+                // Emit the validated key as a PHP literal instead of the
+                // raw template token, so escape sequences in the token
+                // cannot smuggle separators into the runtime key.
+                $scope['name'] = var_export('fenomcache/' . $name, true);
+                $scope['params'] = $params;
+                $scope['var'] = $scope->tpl->tmpVar();
+
+                return "{$scope['var']} = \$var[\"_modx\"]->cacheManager->get({$scope['name']});\n"
+                    . "if ({$scope['var']} === false || {$scope['var']} === null) {\n"
+                    . "ob_start();\n"
+                    . "try {\n";
+            },
+            'close' => static function ($tokens, $scope) {
+                return "} catch (\\Throwable \$e) {\n"
+                    . "ob_end_clean();\n"
+                    . "throw \$e;\n"
+                    . "}\n"
+                    . "{$scope['var']} = ob_get_clean();\n"
+                    . "try {\n"
+                    . "\$var[\"_modx\"]->cacheManager->set({$scope['name']}, {$scope['var']}, (int)({$scope['params']['lifetime']}));\n"
+                    . "} catch (\\Throwable \$e) {\n"
+                    . "}\n"
+                    . "}\n"
+                    . "echo {$scope['var']};\n";
+            },
+        ];
+
     }
 
 
