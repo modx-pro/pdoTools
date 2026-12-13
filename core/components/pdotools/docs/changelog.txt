@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#437] [pdoNeighbors] `&toPlaceholder` is no longer silently ignored when `&toSeparatePlaceholders` is also given: both placeholder modes are now honoured together in chunks and data output.
 - [#436] [pdoFetch] An array `&parents` value (programmatic calls) no longer reaches `explode()` in additionalConditions and TypeErrors on PHP 8; array values are normalized like the string form. pdoNeighbors normalizes array parents the same way before its own parent handling.
 - [#435] [pdoNeighbors] An explicit `&return` no longer breaks the snippet: the internal fetch always runs in data mode, and the outer `&return` is honoured as `data` (prev/up/next row arrays), `json`/`serialize` (encoded rendered pieces), `sql` (internal query text) or `ids` (neighbor ids) instead of producing "Array" in templates or empty output. Unknown values fall back to `chunks`.
 - [#432] [pdoSitemap] `&return=data` combined with the default `&forceXML=1` no longer passes the data array to `exit()` (Array to string conversion on PHP 7, TypeError on PHP 8). Data mode always returns to the caller; forceXML applies to string output only.

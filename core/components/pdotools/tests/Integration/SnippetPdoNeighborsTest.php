@@ -130,4 +130,37 @@ class SnippetPdoNeighborsTest extends ModxTestCase
         $this->assertIsArray($decoded);
         $this->assertStringContainsString('__test435_one', $decoded['prev']);
     }
+
+    public function testBothToPlaceholderAndSeparatePlaceholders()
+    {
+        $returned = $this->neighbors(array(
+            'toPlaceholder' => 'neighbors437whole',
+            'toSeparatePlaceholders' => 'neighbors437.',
+        ));
+
+        $this->assertEmpty($returned);
+        $whole = (string)$this->modx()->getPlaceholder('neighbors437whole');
+        $this->assertStringContainsString('__test435_one', $whole);
+        $this->assertStringContainsString('__test435_three', $whole);
+        $this->assertStringContainsString('__test435_one', (string)$this->modx()->getPlaceholder('neighbors437.prev'));
+        $this->assertStringContainsString('__test435_three', (string)$this->modx()->getPlaceholder('neighbors437.next'));
+    }
+
+    public function testBothPlaceholdersWithDataReturn()
+    {
+        $returned = $this->neighbors(array(
+            'return' => 'data',
+            'toPlaceholder' => 'neighbors437data',
+            'toSeparatePlaceholders' => 'neighbors437d.',
+        ));
+
+        $this->assertEmpty($returned);
+        $whole = $this->modx()->getPlaceholder('neighbors437data');
+        $this->assertIsArray($whole);
+        $this->assertSame($this->ids['one'], (int)$whole['prev'][0]['id']);
+        // MODX toPlaceholders() recurses into arrays with an empty
+        // separator: separate data placeholders land on glued leaf
+        // keys like prev0id.
+        $this->assertSame((string)$this->ids['one'], (string)$this->modx()->getPlaceholder('neighbors437d.prev0id'));
+    }
 }
