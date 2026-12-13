@@ -173,6 +173,7 @@ $_lang['pdotools_prop_frontend_css'] = 'URL der CSS-Datei, das durch das Snippet
 $_lang['pdotools_prop_setMeta'] = 'Registrierung von Metatags mit Links zur vorherigen und zur nächsten Seite.';
 
 $_lang['pdotools_prop_title_limit'] = 'Das Limit bei der Abfrage der Eltern-Ressourcen.';
+$_lang['pdotools_prop_total'] = 'Gesamtzahl der Elemente für die Paginierung in pdoTitle (überschreibt den Platzhalter total).';
 $_lang['pdotools_prop_title_cache'] = 'Cache für die Eltern-Ressourcen für den Seiten-Titel aktivieren.';
 $_lang['pdotools_prop_title_outputSeparator'] = 'Zeichenkette, mit der die Elemente des Seiten-Titels separiert werden.';
 $_lang['pdotools_prop_registerJs'] = 'JavaScript-Variablen in die Seite einfügen, um den &ajaxMode des Snippets pdoPage zu unterstützen.';

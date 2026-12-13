@@ -172,6 +172,7 @@ $_lang['pdotools_prop_frontend_css'] = 'Ссылка на css стили офо�
 $_lang['pdotools_prop_setMeta'] = 'Регистрация мета-тегов со ссылками на предыдущую и следующую страницу.';
 
 $_lang['pdotools_prop_title_limit'] = 'Лимит выборки родителей ресурса.';
+$_lang['pdotools_prop_total'] = 'Общее число элементов для пагинации в pdoTitle (перекрывает плейсхолдер total).';
 $_lang['pdotools_prop_title_cache'] = 'Кэширование выборки родителей ресурса для заголовка страницы.';
 $_lang['pdotools_prop_title_outputSeparator'] = 'Разделитель элементов в заголовке страницы.';
 $_lang['pdotools_prop_registerJs'] = 'Вставить на страницу javascript с переменными для поддержки &ajaxMode сниппета pdoPage.';

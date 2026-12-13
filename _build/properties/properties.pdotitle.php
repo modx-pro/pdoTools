@@ -17,6 +17,22 @@ $tmp = array(
         'value' => 3,
         'desc' => 'pdotools_prop_title_limit',
     ),
+    'total' => array(
+        'type' => 'numberfield',
+        'value' => 0,
+    ),
+    'offset' => array(
+        'type' => 'numberfield',
+        'value' => 0,
+    ),
+    'totalVar' => array(
+        'type' => 'textfield',
+        'value' => 'total',
+    ),
+    'pageCountVar' => array(
+        'type' => 'textfield',
+        'value' => 'pageCount',
+    ),
     'titleField' => array(
         'type' => 'textfield',
         'value' => 'longtitle',
@@ -43,7 +59,8 @@ $tmp = array(
 
     'tplSearch' => array(
         'type' => 'textfield',
-        'value' => '@INLINE «[[+mse2_query]]»',
+        // Empty: the snippet builds the default from queryVarKey.
+        'value' => '',
     ),
     'queryVarKey' => array(
         'type' => 'textfield',
