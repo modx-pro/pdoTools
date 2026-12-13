@@ -11,6 +11,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#402] [pdoTools] Warn when a `!` prefix is used in a Fenom element call: it does not defer execution or make the output uncacheable (use `[[!...]]` tags or a cacheable=0 resource instead).
 - [#395] [pdoField] Fixed lookup of TV names containing uppercase characters: the actual TV name is now resolved case-insensitively instead of lowercasing the requested field.
 - [#388] [pdoPage] Fixed trailing slash on canonical/prev/next link tags emitted with `&setMeta=1` (HTML5 void elements must not be self-closing).
 - [#382] [pdoFetch] Fixed loss of the `where` condition when combined with `tvFilters`: array, JSON-string and raw-string `where` values are now preserved and merged with the TV filter instead of being dropped.
