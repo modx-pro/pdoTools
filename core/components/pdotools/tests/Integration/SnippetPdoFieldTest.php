@@ -200,6 +200,70 @@ class SnippetPdoFieldTest extends ModxTestCase
     }
 
     /**
+     * The empty prepareTVs default must land in the prepare list of
+     * prepareRows() itself (#513): the TV object gets fetched and
+     * stored, which only happens past the prepare/process guard.
+     */
+    public function testDefaultPrepareTVsHitsPrepareListInPrepareRows()
+    {
+        $tools = new \pdotools($this->modx(), array(
+            'includeTVs' => 'tileImage395x',
+            'prepareTVs' => '',
+            'processTVs' => '',
+        ));
+
+        $tools->prepareRows(array(array(
+            'id' => $this->targetId,
+            'tv.tileImage395x' => 'VAL513',
+        )));
+
+        $this->assertNotEmpty($tools->getStore('tileImage395x', 'tv'));
+    }
+
+    /**
+     * Explicit prepareTVs=1/processTVs=1 without includeTVs logs the
+     * notice at ERROR exactly once per process (#449/#513).
+     */
+    public function testExplicitPrepareOnesLogsErrorOnce()
+    {
+        // The once-per-process flag must not leak between tests.
+        $flag = new \ReflectionProperty('pdoFetch', 'warnedPrepareTvAll');
+        $flag->setAccessible(true);
+        $flag->setValue(null, false);
+
+        $logFile = MODX_CORE_PATH . 'cache/logs/error.log';
+        $countWarnings = static function () use ($logFile) {
+            $contents = is_file($logFile) ? (string)file_get_contents($logFile) : '';
+
+            return array(
+                substr_count($contents, 'prepareTVs/processTVs=1 without includeTVs'),
+                strpos($contents, '(ERROR @') !== false,
+            );
+        };
+
+        list($beforeCount) = $countWarnings();
+        $this->runSnippet('pdoResources', array(
+            'parents' => 0,
+            'where' => array('id' => $this->targetId),
+            'prepareTVs' => '1',
+            'return' => 'data',
+        ));
+        list($afterCount, $hasError) = $countWarnings();
+        $this->assertSame($beforeCount + 1, $afterCount);
+        $this->assertTrue($hasError);
+
+        // Second call (other param, same process): no new line.
+        $this->runSnippet('pdoResources', array(
+            'parents' => 0,
+            'where' => array('id' => $this->targetId),
+            'processTVs' => '1',
+            'return' => 'data',
+        ));
+        list($finalCount) = $countWarnings();
+        $this->assertSame($afterCount, $finalCount);
+    }
+
+    /**
      * includeTVList together with includeTVs must union both lists
      * instead of silently dropping the alias values (#414).
      */
