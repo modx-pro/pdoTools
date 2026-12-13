@@ -94,6 +94,24 @@ class SnippetPdoSitemapTest extends ModxTestCase
         $this->assertStringContainsString('id=' . $this->unsearchableId, $output);
     }
 
+    public function testDataReturnWithForceXmlReturnsArray()
+    {
+        // return=data used to exit($output) with an array when forceXML
+        // was on (the snippet default): data mode must always return.
+        $data = $this->runSnippet('pdoSitemap', array(
+            'parents' => $this->parentId,
+            'cache' => 0,
+            'forceXML' => 1,
+            'return' => 'data',
+        ));
+
+        $this->assertIsArray($data);
+        $this->assertNotEmpty($data);
+        $url = array_keys($data)[0];
+        $this->assertStringContainsString('id=' . $this->searchableId, $url);
+        $this->assertArrayHasKey('url', $data[$url]);
+    }
+
     public function testSearchableStringFormsFromInlineTag()
     {
         // Real inline calls pass strings, not ints.
