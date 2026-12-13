@@ -51,7 +51,7 @@ class pdoPage
             ? $this->pdoTools->config['maxLimit']
             : $this->pdoTools->config['limit'];
         $moreChunk = $this->modx->getOption('ajaxTplMore', $this->pdoTools->config,
-            '@INLINE <button class="btn btn-default btn-more">[[%pdopage_more]]</button>'
+            '@INLINE <button class="btn btn-primary btn-more">[[%pdopage_more]]</button>'
         );
         $moreTpl = $this->pdoTools->getChunk($moreChunk, array('limit' => $limit));
 

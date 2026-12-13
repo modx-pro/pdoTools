@@ -64,10 +64,11 @@ $tmp = array(
     'sortdirTV' => array(
         'type' => 'list',
         'options' => array(
+            array('text' => 'Default (inherit &sortdir)', 'value' => ''),
             array('text' => 'ASC', 'value' => 'ASC'),
             array('text' => 'DESC', 'value' => 'DESC'),
         ),
-        'value' => 'ASC',
+        'value' => '',
     ),
     'limit' => array(
         'type' => 'numberfield',
@@ -171,6 +172,14 @@ $tmp = array(
         'value' => true,
     ),
 
+    'setTotal' => array(
+        'type' => 'textfield',
+        'value' => '',
+    ),
+    'disableMS2' => array(
+        'type' => 'combo-boolean',
+        'value' => false,
+    ),
 );
 
 foreach ($tmp as $k => $v) {

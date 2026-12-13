@@ -17,12 +17,12 @@ $tmp = array(
     ),
     'offset' => array(
         'type' => 'numberfield',
-        'value' => '',
+        'value' => 0,
     ),
 
     'page' => array(
         'type' => 'numberfield',
-        'value' => '',
+        'value' => 1,
     ),
     'pageVarKey' => array(
         'type' => 'textfield',
@@ -186,7 +186,19 @@ $tmp = array(
         'type' => 'combo-boolean',
         'value' => true,
     ),
+    'showLog' => array(
+        'type' => 'combo-boolean',
+        'value' => false,
+    ),
+    'disableModernPagination' => array(
+        'type' => 'combo-boolean',
+        'value' => false,
+    ),
 
+    'disableMS2' => array(
+        'type' => 'combo-boolean',
+        'value' => false,
+    ),
 );
 
 foreach ($tmp as $k => $v) {

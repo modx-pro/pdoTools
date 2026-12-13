@@ -9,7 +9,7 @@ $tplMonth = $modx->getOption('tplMonth', $scriptProperties);
 $tplDay = $modx->getOption('tplDay', $scriptProperties);
 $tpl = $modx->getOption('tpl', $scriptProperties);
 $dateField = $modx->getOption('dateField', $scriptProperties, 'createdon', true);
-$dateFormat = $modx->getOption('dateFormat', $scriptProperties, 'H:i', true);
+$dateFormat = $modx->getOption('dateFormat', $scriptProperties, '%H:%M', true);
 $outputSeparator = $modx->getOption('outputSeparator', $scriptProperties, "\n");
 
 // Adding extra parameters into special place so we can put them in a results

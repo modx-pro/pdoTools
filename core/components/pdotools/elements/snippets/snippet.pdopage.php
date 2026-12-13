@@ -12,7 +12,7 @@ if (empty($pageCountVar)) {
     $pageCountVar = 'pageCount';
 }
 if (empty($totalVar)) {
-    $totalVar = 'total';
+    $totalVar = 'page.total';
 }
 if (empty($page)) {
     $page = 1;

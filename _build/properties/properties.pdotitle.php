@@ -81,6 +81,14 @@ $tmp = array(
         'type' => 'combo-boolean',
         'value' => false,
     ),
+    'cacheKey' => array(
+        'type' => 'textfield',
+        'value' => '',
+    ),
+    'disableMS2' => array(
+        'type' => 'combo-boolean',
+        'value' => false,
+    ),
 );
 
 foreach ($tmp as $k => $v) {

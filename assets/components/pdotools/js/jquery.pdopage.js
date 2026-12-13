@@ -10,7 +10,7 @@
             link: '#pdopage .pagination a',
             more: '#pdopage .btn-more',
             pdoTitle: '#pdopage .title',
-            moreTpl: '<button class="btn btn-default btn-more">Load more</button>',
+            moreTpl: '<button class="btn btn-primary btn-more">Load more</button>',
             waitAnimation: '<div class="wait-wrapper"><div class="wait"></div></div>',
             mode: 'scroll',
             pageVarKey: 'page',

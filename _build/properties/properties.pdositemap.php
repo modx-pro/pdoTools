@@ -100,6 +100,22 @@ $tmp = array(
         'type' => 'numberfield',
         'value' => 600,
     ),
+    'showLog' => array(
+        'type' => 'combo-boolean',
+        'value' => false,
+    ),
+    'priorityTV' => array(
+        'type' => 'textfield',
+        'value' => '',
+    ),
+    'setTotal' => array(
+        'type' => 'combo-boolean',
+        'value' => false,
+    ),
+    'disableMS2' => array(
+        'type' => 'combo-boolean',
+        'value' => false,
+    ),
 );
 
 foreach ($tmp as $k => $v) {
