@@ -552,7 +552,7 @@ class pdoTools
         if (!empty($name)) {
             $chunk = $this->_loadElement($name, 'modChunk', $properties);
         }
-        if (empty($name) || empty($chunk['content'])) {
+        if (empty($name) || !isset($chunk['content']) || $chunk['content'] === '') {
             return !empty($properties)
                 ? str_replace(array('[', ']', '`'), array('&#91;', '&#93;', '&#96;'),
                     htmlentities(print_r($properties, true), ENT_QUOTES, 'UTF-8'))
@@ -966,7 +966,7 @@ class pdoTools
 
                     return false;
                 }
-                if ($content = file_get_contents($path)) {
+                if (($content = file_get_contents($path)) !== false) {
                     $element = $this->modx->newObject($type, array('name' => $cache_name));
                     $element->setContent($content);
                     $element->setProperties($properties);
