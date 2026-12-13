@@ -229,4 +229,74 @@ class PdoMenuClassesTest extends TestCase
         $this->assertSame(6, $tools->captured[112]['idx']);
         $this->assertTrue($tools->captured[112]['last']);
     }
+
+    /**
+     * @param array $config
+     * @return \pdoMenu
+     */
+    protected function makeMenuForTpl(array $config)
+    {
+        $tools = $this->makePdoTools(array_merge(array(
+            'hereId' => 99,
+            'tpl' => 'baseTpl',
+        ), $config));
+
+        return $this->makePdoMenu($tools, array(99, 1));
+    }
+
+    /**
+     * @param array $override
+     * @return array
+     */
+    protected function folderRow(array $override = array())
+    {
+        return array_merge(array(
+            'id' => 10,
+            'level' => 1,
+            'children' => 1,
+            'template' => 1,
+            'class_key' => 'modDocument',
+            'content' => '',
+            'link_attributes' => '',
+        ), $override);
+    }
+
+    public function testCategoryFolderAtStringStart()
+    {
+        $menu = $this->makeMenuForTpl(array('tplCategoryFolder' => 'catTpl'));
+        $this->assertSame('catTpl', $menu->getTpl($this->folderRow(array('link_attributes' => 'category folder'))));
+    }
+
+    public function testCategoryFolderInMiddle()
+    {
+        $menu = $this->makeMenuForTpl(array('tplCategoryFolder' => 'catTpl'));
+        $this->assertSame('catTpl', $menu->getTpl($this->folderRow(array('link_attributes' => 'rel="category"'))));
+    }
+
+    public function testCategoryFolderAliasAtStringStart()
+    {
+        $menu = $this->makeMenuForTpl(array('tplCategoryFolders' => 'catsTpl'));
+        $this->assertSame('catsTpl', $menu->getTpl($this->folderRow(array('link_attributes' => 'category folder'))));
+    }
+
+    public function testCategoryFolderWithEmptyTemplate()
+    {
+        $menu = $this->makeMenuForTpl(array('tplCategoryFolder' => 'catTpl'));
+        $this->assertSame('catTpl', $menu->getTpl($this->folderRow(array('template' => 0, 'link_attributes' => ''))));
+    }
+
+    public function testMissingLinkAttributesKeyDoesNotWarn()
+    {
+        $menu = $this->makeMenuForTpl(array('tplCategoryFolder' => 'catTpl'));
+        $row = $this->folderRow();
+        unset($row['link_attributes']);
+        // Falls through to defineChunk fallback ('baseTpl' via stub modx tools).
+        $this->assertNotSame('catTpl', $menu->getTpl($row));
+    }
+
+    public function testPlainFolderUsesBaseTemplate()
+    {
+        $menu = $this->makeMenuForTpl(array('tplCategoryFolder' => 'catTpl'));
+        $this->assertNotSame('catTpl', $menu->getTpl($this->folderRow()));
+    }
 }
