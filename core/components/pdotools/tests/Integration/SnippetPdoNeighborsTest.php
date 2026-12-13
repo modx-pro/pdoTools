@@ -167,6 +167,67 @@ class SnippetPdoNeighborsTest extends ModxTestCase
         $this->assertSame($childIds['c5'], (int)$data['next'][1]['id']);
     }
 
+    /**
+     * loop fills a short side from the opposite end up to limit (#434):
+     * the first child wraps to the last siblings, and a lone child has
+     * no neighbours at all instead of itself as prev.
+     */
+    public function testLoopFillsShortSideUpToLimit()
+    {
+        $parent434 = $this->createDocument(array(
+            'pagetitle' => '__test434_parent',
+            'alias' => '__test434-parent',
+            'parent' => 0,
+        ));
+        $childIds434 = array();
+        foreach (array('c1', 'c2', 'c3', 'c4', 'c5') as $index434 => $suffix434) {
+            $doc434 = $this->createDocument(array(
+                'pagetitle' => '__test434_' . $suffix434,
+                'alias' => '__test434-' . $suffix434,
+                'parent' => (int)$parent434->get('id'),
+                'menuindex' => $index434 + 1,
+            ));
+            $childIds434[$suffix434] = (int)$doc434->get('id');
+        }
+        $this->refreshModx();
+
+        // First child wraps to the two last siblings (deduplicated
+        // against the already-selected next side).
+        $data = $this->runSnippet('pdoNeighbors', array(
+            'id' => $childIds434['c1'],
+            'limit' => 2,
+            'loop' => 1,
+            'return' => 'data',
+        ));
+        $this->assertIsArray($data);
+        $this->assertCount(2, $data['prev']);
+        $this->assertSame($childIds434['c4'], (int)$data['prev'][0]['id']);
+        $this->assertSame($childIds434['c5'], (int)$data['prev'][1]['id']);
+        $this->assertCount(2, $data['next']);
+        $this->assertSame($childIds434['c2'], (int)$data['next'][0]['id']);
+
+        $parent = $this->createDocument(array(
+            'pagetitle' => '__test434_parent',
+            'alias' => '__test434-parent',
+            'parent' => 0,
+        ));
+        $solo = $this->createDocument(array(
+            'pagetitle' => '__test434_solo',
+            'alias' => '__test434-solo',
+            'parent' => (int)$parent->get('id'),
+        ));
+        $this->refreshModx();
+
+        $soloData = $this->runSnippet('pdoNeighbors', array(
+            'id' => (int)$solo->get('id'),
+            'loop' => 1,
+            'return' => 'data',
+        ));
+        $this->assertIsArray($soloData);
+        $this->assertCount(0, $soloData['prev']);
+        $this->assertCount(0, $soloData['next']);
+    }
+
     public function testBothToPlaceholderAndSeparatePlaceholders()
     {
         $returned = $this->neighbors(array(

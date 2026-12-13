@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#434] [pdoNeighbors] `&loop=1` now fills a short side with neighbours from the opposite end up to `&limit` (previously at most one wrap neighbour, and none for a merely short side); a lone child no longer lists itself as its own previous neighbour.
 - [#433] [pdoNeighbors] `&limit=0` now means unlimited neighbours on each side, as everywhere else in pdoTools, instead of silently becoming 1. Unset/empty still defaults to 1, negative values are treated as 1.
 - [#431] [pdoUsers] [pdoResources] `&toPlaceholder` (and `&toSeparatePlaceholders`) now work in `return=data` mode instead of being bypassed by the early data return: the data array is set into the placeholder(s) and the snippet returns nothing, like the other modes.
 - [#429] [pdoFetch] `&sortby` now accepts the documented JSON forms: a list of field names (`["menuindex","pagetitle"]`), a list of `{property, direction}` objects and single-pair objects, as a JSON string or a PHP array, with directions optionally paired via a JSON/array `&sortdir`. Previously these produced `ORDER BY 1` constants or a TypeError on the direction cast.
