@@ -106,7 +106,16 @@ abstract class ModxTestCase extends TestCase
         $object = self::$modx->newObject($class);
         $object->fromArray($fields, '', true, true);
         $this->assertTrue($object->save(), 'Failed to save test object of class ' . $class);
-        $this->created[] = array($class, (int)$object->get('id'));
+        $pk = self::$modx->getPK($class);
+        if (is_array($pk)) {
+            $pkValue = array();
+            foreach ($pk as $pkField) {
+                $pkValue[$pkField] = $object->get($pkField);
+            }
+        } else {
+            $pkValue = $object->get($pk);
+        }
+        $this->created[] = array($class, $pkValue);
 
         return $object;
     }
