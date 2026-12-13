@@ -42,7 +42,7 @@ if (!isset($context)) {
 }
 
 // Gets the parent from root of context, if specified
-if ($isResource && $id && ($top || $topLevel)) {
+if ($isResource && $id && ($top || $topLevel || !empty($ultimate))) {
     // Select needed context for parents functionality
     if (empty($context)) {
         $q = $modx->newQuery($class, $id);
