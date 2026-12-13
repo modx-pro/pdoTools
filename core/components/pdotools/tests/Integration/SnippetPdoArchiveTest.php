@@ -5,6 +5,42 @@ namespace ModxPro\PdoTools\Tests\Integration;
 class SnippetPdoArchiveTest extends ModxTestCase
 {
     /**
+     * By default the content column is excluded from data-like results
+     * even with useWeblinkUrl on (#444); includeContent=1 brings it back
+     * regardless of useWeblinkUrl.
+     */
+    public function testIncludeContentHonoursExplicitSetting()
+    {
+        $parent = $this->createDocument(array(
+            'pagetitle' => '__test444_parent',
+            'alias' => '__test444-parent',
+            'parent' => 0,
+        ));
+        $this->createDocument(array(
+            'pagetitle' => '__test444_child',
+            'alias' => '__test444-child',
+            'parent' => (int)$parent->get('id'),
+            'content' => 'CONTENT444TEXT',
+        ));
+        $this->refreshModx();
+
+        $base = array(
+            'parents' => (int)$parent->get('id'),
+            'tpl' => '@INLINE [[+pagetitle]]::[[+content]];',
+            'cache' => 0,
+        );
+
+        $without = (string)$this->runSnippet('pdoArchive', $base);
+        $this->assertStringNotContainsString('CONTENT444TEXT', $without);
+
+        $with = (string)$this->runSnippet('pdoArchive', array_merge($base, array(
+            'includeContent' => 1,
+            'useWeblinkUrl' => 0,
+        )));
+        $this->assertStringContainsString('CONTENT444TEXT', $with);
+    }
+
+    /**
      * Direct include (no modSnippet $this) must classify additional
      * placeholders using pdoArchive's own property list (#416):
      * archive-only props (dateFormat) stay literals in tplYear, while

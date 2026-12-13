@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- [#444] [pdoFetch] An empty `&includeContent` now also strips the `content` field from data-like results (`data`/`json`/`serialize`/`ids`), not only from the select list. Previously content leaked into row data whenever `&useWeblinkUrl` was on (the pdoArchive default), so `&includeContent=0` could not exclude it. Weblink rows keep their content, which link building needs.
 - [#442] [pdoArchive] A standalone call with `&totalVar` now actually sets that placeholder: the snippet enables `setTotal` internally (unless explicitly disabled with `&setTotal=0`), like pdoPage does. Inside pdoPage the total was already set by the wrapper.
 - [#441] [pdoTitle] `&minQuery` now counts characters via `mb_strlen` (with the MODX charset) instead of bytes, so multibyte queries are no longer admitted below the configured minimum length.
 - [#439] [pdoField] `&top` with `&ultimate` no longer treats every value as an ancestor id: it keeps the UltimateParent boundary meaning only when the value really is an ancestor id, and otherwise uses the same step-count meaning as without `&ultimate` (unless `&topLevel` is also given), so `&ultimate=1&top=1` climbs one level instead of looking for ancestor id 1.
