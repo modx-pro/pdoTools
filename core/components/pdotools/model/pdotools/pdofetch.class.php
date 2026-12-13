@@ -256,7 +256,7 @@ class pdoFetch extends pdoTools
      */
     public function setTotal()
     {
-        if ($this->config['setTotal'] && !in_array($this->config['return'], array('sql', 'ids'))) {
+        if ($this->config['setTotal'] && !in_array(strtolower((string)$this->config['return']), array('sql', 'ids'))) {
             $time = microtime(true);
 
             // Rebuild a clone without LIMIT/OFFSET so the original query, its
@@ -265,7 +265,11 @@ class pdoFetch extends pdoTools
             $countQuery = clone $this->query;
             $countQuery->limit(0);
             $countQuery->query['sortby'] = array();
-            if (!$this->normalizeCountColumns($countQuery) || !$countQuery->construct()) {
+            // Best effort: uniquify derived column names when the select is
+            // parsable; otherwise fall back to counting the original select
+            // as-is instead of giving up on the total entirely.
+            $this->normalizeCountColumns($countQuery);
+            if (!$countQuery->construct()) {
                 $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Could not construct total rows query');
 
                 return;
@@ -284,7 +288,7 @@ class pdoFetch extends pdoTools
             $tstart = microtime(true);
             if (!$q->stmt->execute()) {
                 $errors = $q->stmt->errorInfo();
-                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Could not execute total rows query: ' . $errors[2]);
+                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Could not execute total rows query: ' . (isset($errors[0]) ? $errors[0] : '') . ': ' . (isset($errors[2]) ? $errors[2] : ''));
 
                 return;
             }
