@@ -946,10 +946,47 @@ class pdoTools
                     $path = $this->config['elementsPath'];
                 }
 
-                if (strpos($path, MODX_BASE_PATH) === false && strpos($path, MODX_CORE_PATH) === false) {
+                // Absolute paths are used as given (#313): anchoring
+                // them under MODX_BASE_PATH made an elementsPath
+                // outside the base/core unreachable via @FILE, unlike
+                // the Fenom file: provider which takes it as is. Only
+                // relative paths keep the historical base anchor.
+                $windowsDrive = '';
+                if (preg_match('#^([a-zA-Z]:)[\\\\/]#', $path, $driveMatch)) {
+                    $windowsDrive = $driveMatch[1];
+                    $path = substr($path, 2);
+                }
+                $isUncPath = strpos($path, '\\\\') === 0 || strpos($path, '//') === 0;
+                if (!$windowsDrive && !$isUncPath && strpos($path, '/') !== 0 && strpos($path, '\\') !== 0) {
                     $path = MODX_BASE_PATH . $path;
                 }
-                $path = preg_replace(["/\.*[\/|\\\]/i", "/[\/|\\\]+/i"], ['/', '/'], $path . $content);
+                if (!$isUncPath) {
+                    // Resolve "." and ".." in the configured directory
+                    // part (a developer-supplied setting). The per-call
+                    // tpl suffix below keeps the historical confinement:
+                    // its dot segments are stripped, not resolved (#313).
+                    $normalized = array();
+                    foreach (explode('/', str_replace('\\', '/', $path)) as $segment) {
+                        if ($segment === '' || $segment === '.') {
+                            continue;
+                        }
+                        if ($segment === '..') {
+                            array_pop($normalized);
+                            continue;
+                        }
+                        $normalized[] = $segment;
+                    }
+                    $path = $windowsDrive . '/' . implode('/', $normalized) . '/';
+                    // Let the OS resolve symlinks too, like the Fenom
+                    // file: provider does via realpath (#313).
+                    $realDir = realpath($path);
+                    if ($realDir !== false) {
+                        $path = rtrim(str_replace('\\', '/', $realDir), '/') . '/';
+                    }
+                } else {
+                    $path = rtrim($path, '/\\') . '/';
+                }
+                $path .= preg_replace(["/\.*[\/|\\\\]/i", "/[\/|\\\\]+/i"], ['/', '/'], ltrim($content, '/'));
                 $rel_path = str_replace(array(MODX_BASE_PATH, MODX_CORE_PATH), '', $path);
                 if (!file_exists($path)) {
                     $message = 'Could not find the element file "' . $rel_path . '".';

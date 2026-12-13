@@ -70,6 +70,38 @@ class SnippetPdoResourcesTest extends ModxTestCase
     }
 
     /**
+     * An absolute elementsPath outside MODX_BASE_PATH must be honoured
+     * by @FILE loading (#313), like the Fenom file: provider does.
+     */
+    public function testFileOutsideBasePathLoads()
+    {
+        $base = rtrim(sys_get_temp_dir(), '/') . '/pdotools313_' . uniqid();
+        $dir = $base . '/elements';
+        mkdir($dir, 0755, true);
+        $file = $dir . '/__test313.tpl';
+        $secret = $base . '/__test313_secret.tpl';
+        file_put_contents($file, 'X[[+v]]Y');
+        file_put_contents($secret, 'SECRET313');
+        try {
+            // Absolute elementsPath outside the base path loads (#313).
+            $tools = new \pdotools($this->modx(), array('elementsPath' => $dir));
+            $this->assertSame('X313Y', $tools->parseChunk('@FILE __test313.tpl', array('v' => '313')));
+            // ".." in the configured elementsPath is resolved.
+            $tools = new \pdotools($this->modx(), array('elementsPath' => $base . '/sub/../elements'));
+            $this->assertSame('X313Y', $tools->parseChunk('@FILE __test313.tpl', array('v' => '313')));
+            // ".." in the per-call tpl suffix stays confined: the file
+            // one level above the elements directory is not read.
+            $result = $tools->parseChunk('@FILE ../__test313_secret.tpl', array('v' => '313'));
+            $this->assertStringNotContainsString('SECRET313', $result);
+        } finally {
+            unlink($file);
+            unlink($secret);
+            rmdir($dir);
+            rmdir($base);
+        }
+    }
+
+    /**
      * FastField tags must render falsy field values (0, '0') instead of
      * dropping them (#450).
      */
