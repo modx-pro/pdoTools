@@ -84,7 +84,7 @@ $_lang['pdotools_prop_loadModels'] = 'Comma-separated list of 3rd party componen
 $_lang['pdotools_prop_direction'] = 'Direction or breadcrumb: Left To Right (ltr) or Right To Left (rtl) for Arabic language for example.';
 $_lang['pdotools_prop_id'] = 'Id of the resource.';
 $_lang['pdotools_prop_field'] = 'Field of the resource.';
-$_lang['pdotools_prop_top'] = 'Selects parent of specified "&id" on level "&top".';
+$_lang['pdotools_prop_top'] = 'Selects parent of specified "&id" on level "&top". With &ultimate, a value that is an actual ancestor id stops below that ancestor; any other value is treated as a number of steps up, like without &ultimate (unless &topLevel is also given, which keeps governing the climb).';
 $_lang['pdotools_prop_topLevel'] = 'Selects parent of specified "&id" on level "&topLevel" from root of context.';
 
 $_lang['pdotools_prop_forceXML'] = 'Force the output page as xml.';
