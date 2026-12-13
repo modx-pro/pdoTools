@@ -69,6 +69,60 @@ class FenomCacheBlockTest extends ModxTestCase
         return $this->modx()->cacheManager->get($key);
     }
 
+    /**
+     * setCompileDir must honour absolute directories outside the core
+     * instead of rebuilding them under MODX_CORE_PATH (#452).
+     */
+    public function testCompileDirOutsideCoreIsKept()
+    {
+        $tools = new \pdotools($this->modx(), array('useFenom' => true));
+        $fenom = $tools->getFenom();
+
+        $dir = rtrim(sys_get_temp_dir(), '/') . '/pdotools452_' . uniqid() . '/file';
+        try {
+            $fenom->setCompileDir($dir);
+            $ref = new \ReflectionProperty('Fenom', '_compile_dir');
+            $ref->setAccessible(true);
+            $this->assertSame($dir, rtrim($ref->getValue($fenom), '/'));
+            $this->assertDirectoryExists($dir);
+        } finally {
+            $created = dirname($dir);
+            if (is_dir($created)) {
+                foreach (glob($created . '/*') as $file) {
+                    if (is_file($file)) {
+                        unlink($file);
+                    }
+                }
+                rmdir($dir);
+                rmdir($created);
+            }
+        }
+    }
+
+    /**
+     * Relative compile dirs keep the historical core anchor (#452).
+     */
+    public function testCompileDirRelativeAnchorsToCore()
+    {
+        $tools = new \pdotools($this->modx(), array('useFenom' => true));
+        $fenom = $tools->getFenom();
+
+        $rel = 'cache/default/pdotools452rel/file';
+        $abs = MODX_CORE_PATH . $rel;
+        try {
+            $fenom->setCompileDir($rel);
+            $ref = new \ReflectionProperty('Fenom', '_compile_dir');
+            $ref->setAccessible(true);
+            $this->assertSame($abs, rtrim($ref->getValue($fenom), '/'));
+            $this->assertDirectoryExists($abs);
+        } finally {
+            if (is_dir($abs)) {
+                rmdir($abs);
+                rmdir(dirname($abs));
+            }
+        }
+    }
+
     public function testCacheBlockHitServesStoredOutput()
     {
         $tools = $this->makeChunk('__test_357_main_tpl', "{cache '__test_357_main' lifetime=3600}VAL{\$x}{/cache}", 'fenomcache/__test_357_main');
