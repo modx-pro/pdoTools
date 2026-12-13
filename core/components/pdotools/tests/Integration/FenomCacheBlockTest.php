@@ -123,6 +123,40 @@ class FenomCacheBlockTest extends ModxTestCase
         }
     }
 
+    /**
+     * A missing elements directory must be created, not silently
+     * substituted with the core cache directory (#453): a template
+     * existing only under core/cache must not be picked up.
+     */
+    public function testMissingElementsDirIsCreatedNotCacheFallback()
+    {
+        $base = rtrim(sys_get_temp_dir(), '/') . '/pdotools453_' . uniqid();
+        $dir = $base . '/elements';
+        $cacheFile = MODX_CORE_PATH . 'cache/pdotools453_' . uniqid() . '.tpl';
+        file_put_contents($cacheFile, 'WRONGFILE453');
+        $tools = new \pdotools($this->modx(), array(
+            'useFenom' => true,
+            'elementsPath' => $dir,
+        ));
+
+        try {
+            $tools->getFenom();
+            $this->assertDirectoryExists($dir);
+            // file: includes in the fresh dir fail visibly; the
+            // same-named file in core/cache is not read instead.
+            $name = basename($cacheFile);
+            $this->assertSame('', (string)$tools->getChunk('@INLINE {include "file:' . $name . '"}'));
+        } finally {
+            unlink($cacheFile);
+            if (is_dir($dir)) {
+                rmdir($dir);
+            }
+            if (is_dir($base)) {
+                rmdir($base);
+            }
+        }
+    }
+
     public function testCacheBlockHitServesStoredOutput()
     {
         $tools = $this->makeChunk('__test_357_main_tpl', "{cache '__test_357_main' lifetime=3600}VAL{\$x}{/cache}", 'fenomcache/__test_357_main');
