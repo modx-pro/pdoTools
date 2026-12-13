@@ -1001,6 +1001,7 @@ class pdoTools
                 $this->modx->log(modX::LOG_LEVEL_ERROR, $e->getMessage());
                 $this->modx->log(modX::LOG_LEVEL_INFO, $content);
                 if ($this->modx->getOption('pdotools_fenom_save_on_errors')) {
+                    // Versioned like the eval cache key in fenom() (#511).
                     $this->setCache($content, array('cache_key' => 'pdotools/error/2141/' . $name));
                 }
                 $tpl = $fenom->getRawTemplate()->source($name, '', false);

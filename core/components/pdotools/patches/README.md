@@ -22,7 +22,8 @@ in Fenom 3.1.1, so the two fixes are backported here as a local patch:
 - `composer install` / `composer update` run `scripts/patch-fenom.php`
   (`post-install-cmd` / `post-update-cmd`). The script is idempotent: it
   skips work when both markers are present, fails loudly on a partially
-  patched tree, and requires the `patch` command.
+  patched tree, and requires the `patch` command (Linux/macOS; on Windows
+  apply the patch manually after `composer install --no-scripts`).
 - `_build/build.prepare.php` refuses to build a transport package when
   either marker is missing, so an unpatched vendor tree cannot ship
   silently.

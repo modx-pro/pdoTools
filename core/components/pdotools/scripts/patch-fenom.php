@@ -7,17 +7,29 @@
  *
  *     php scripts/patch-fenom.php
  *
- * The script is idempotent: when both markers (Template::commentSafe and
- * Provider::_isInside) are already present it does nothing. A partially
- * patched vendor tree is an error — restore the pristine vendor files
- * (composer reinstall) instead of guessing which half is missing.
+ * Requires the `patch` command (Linux/macOS). The script is idempotent:
+ * when both markers (Template::commentSafe and Provider::_isInside) are
+ * already present it does nothing. A partially patched vendor tree is an
+ * error — restore the pristine vendor files (composer reinstall) instead
+ * of guessing which half is missing.
  */
 
 $root = dirname(__DIR__);
 $vendorDir = $root . '/vendor/fenom/fenom';
 $patchFile = $root . '/patches/fenom-2.12.1-security.patch';
-$templateFile = $vendorDir . '/src/Fenom/Template.php';
-$providerFile = $vendorDir . '/src/Fenom/Provider.php';
+$templateDir = $vendorDir . '/src/Fenom';
+$templateFile = $templateDir . '/Template.php';
+$providerFile = $templateDir . '/Provider.php';
+
+// `patch` drops .orig/.rej leftovers next to its targets on mismatch;
+// they must never survive into a transport package.
+$cleanupLeftovers = function () use ($templateDir) {
+    foreach (array('*.orig', '*.rej') as $pattern) {
+        foreach ((array)glob($templateDir . '/' . $pattern) as $leftover) {
+            @unlink($leftover);
+        }
+    }
+};
 
 foreach (array($templateFile, $providerFile) as $file) {
     if (!is_file($file)) {
@@ -42,6 +54,7 @@ if (strpos($providerSource, 'function _isInside') !== false
 }
 
 if ($templatePatched && $providerPatched) {
+    $cleanupLeftovers();
     echo "[patch-fenom] Fenom 2.12.1 security patch already applied.\n";
     exit(0);
 }
@@ -64,10 +77,11 @@ if ($patchBin === '') {
 }
 
 $command = 'cd ' . escapeshellarg($vendorDir)
-    . ' && patch -p1 --batch < ' . escapeshellarg($patchFile) . ' 2>&1';
+    . ' && ' . escapeshellarg($patchBin) . ' -p1 --batch < ' . escapeshellarg($patchFile) . ' 2>&1';
 $output = array();
 $exitCode = 0;
 exec($command, $output, $exitCode);
+$cleanupLeftovers();
 if ($output) {
     echo implode("\n", $output) . "\n";
 }

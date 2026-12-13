@@ -51,7 +51,7 @@ class FenomSecurityTest extends TestCase
             \RecursiveIteratorIterator::CHILD_FIRST
         );
         foreach ($iterator as $file) {
-            if ($file->isFile()) {
+            if ($file->isLink() || $file->isFile()) {
                 unlink($file->getPathname());
             } else {
                 rmdir($file->getPathname());
@@ -110,6 +110,18 @@ class FenomSecurityTest extends TestCase
 
         $secretTime = filemtime($this->evilDir . '/secret.tpl');
         $this->assertFalse($provider->verify(array('../templates_evil/secret.tpl' => $secretTime)));
+    }
+
+    public function testProviderBlocksSymlinkEscape()
+    {
+        $outsideFile = $this->baseDir . '/outside.tpl';
+        file_put_contents($outsideFile, 'OUTSIDE');
+        if (!@symlink($outsideFile, $this->templatesDir . '/link.tpl')) {
+            $this->markTestSkipped('symlink() is not available');
+        }
+
+        $provider = new Provider($this->templatesDir);
+        $this->assertFalse($provider->templateExists('link.tpl'));
     }
 
     public function testProviderInsideFileStillWorks()
