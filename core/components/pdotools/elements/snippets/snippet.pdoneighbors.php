@@ -78,6 +78,8 @@ if (!empty($loop)) {
     }
 }
 $ids = array_merge($prev, $next, [$resource->parent]);
+// Ids of everything rendered below, parent included (the "up" row).
+$renderedIds = $ids;
 $pdoFetch->addTime('Found ids of neighbors: ' . implode(',', $ids));
 
 // Query conditions
@@ -120,6 +122,9 @@ $default = [
 ];
 
 // Merge all properties and run!
+// The internal fetch always needs rows: an explicit &return describes
+// the snippet output below, not the internal query.
+$scriptProperties['return'] = 'data';
 unset($scriptProperties['limit']);
 $pdoFetch->addTime('Query parameters ready');
 $pdoFetch->setConfig(array_merge($default, $scriptProperties), false);
@@ -128,7 +133,8 @@ $rows = $pdoFetch->run();
 $prev = array_flip($prev);
 $next = array_flip($next);
 
-if (!isset($return)) {
+$return = isset($return) && is_scalar($return) ? strtolower(trim((string)$return)) : 'chunks';
+if (!in_array($return, ['chunks', 'data', 'json', 'serialize', 'sql', 'ids'], true)) {
     $return = 'chunks';
 }
 $output = ['prev' => [], 'up' => [], 'next' => []];
@@ -177,22 +183,51 @@ if ($modx->user->hasSessionContext('mgr') && !empty($showLog)) {
     $log .= '<pre class="pdoNeighborsLog">' . print_r($pdoFetch->getTime(), 1) . '</pre>';
 }
 
+if ($return === 'data') {
+    if (!empty($toSeparatePlaceholders)) {
+        $output['log'] = $log;
+        $modx->setPlaceholders($output, $toSeparatePlaceholders);
+    } elseif (!empty($toPlaceholder)) {
+        $modx->setPlaceholder($toPlaceholder, $output);
+    } else {
+        return $output;
+    }
+
+    return;
+}
+
 foreach ($output as &$row) {
     $row = implode($outputSeparator, $row);
 }
 
-if (!empty($toSeparatePlaceholders)) {
+if ($return === 'json') {
+    $encoded = json_encode($output, JSON_INVALID_UTF8_SUBSTITUTE);
+    $output = $encoded === false ? '' : $encoded;
+} elseif ($return === 'serialize') {
+    $output = serialize($output);
+} elseif ($return === 'sql') {
+    $output = $pdoFetch->getSql();
+} elseif ($return === 'ids') {
+    $output = implode(',', $renderedIds);
+}
+
+// Separate placeholders only make sense for the chunked array form;
+// string modes (json/serialize/sql/ids) are final values as-is.
+if (!empty($toSeparatePlaceholders) && $return === 'chunks') {
     $output['log'] = $log;
     $modx->setPlaceholders($output, $toSeparatePlaceholders);
 } else {
-    if (!empty($rows) || !empty($wrapIfEmpty)) {
-        $output = !empty($tplWrapper)
-            ? $pdoFetch->getChunk($tplWrapper, $output, $fastMode)
-            : $pdoFetch->getChunk('', $output);
-    } else {
-        $output = '';
+    // json/serialize/sql/ids are final string forms: no wrapping, no log suffix.
+    if ($return === 'chunks') {
+        if (!empty($rows) || !empty($wrapIfEmpty)) {
+            $output = !empty($tplWrapper)
+                ? $pdoFetch->getChunk($tplWrapper, $output, $fastMode)
+                : $pdoFetch->getChunk('', $output);
+            $output .= $log;
+        } else {
+            $output = $log;
+        }
     }
-    $output .= $log;
 
     if (!empty($toPlaceholder)) {
         $modx->setPlaceholder($toPlaceholder, $output);

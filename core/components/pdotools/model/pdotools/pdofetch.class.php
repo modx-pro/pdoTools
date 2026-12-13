@@ -175,6 +175,17 @@ class pdoFetch extends pdoTools
 
 
     /**
+     * SQL text of the current query, if one was built.
+     *
+     * @return string
+     */
+    public function getSql()
+    {
+        return $this->query ? $this->query->toSQL() : '';
+    }
+
+
+    /**
      * Create object with xPDOQuery
      */
     public function makeQuery()
