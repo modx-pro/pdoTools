@@ -50,6 +50,7 @@ foreach ($rows as $row) {
     if (!is_numeric($tmp)) {
         $tmp = strtotime($tmp);
     }
+    $row['__archiveTime'] = $tmp;
     $year = date('Y', $tmp);
     $month = date('m', $tmp);
     $day = date('d', $tmp);
@@ -74,7 +75,9 @@ foreach ($tree as $year => $months) {
                 $resource['day'] = $day;
                 $resource['month'] = $month;
                 $resource['year'] = $year;
-                $resource['date'] = strftime($dateFormat, $resource[$dateField]);
+                $resourceTime = $resource['__archiveTime'];
+                unset($resource['__archiveTime']);
+                $resource['date'] = $resourceTime === false ? '' : $pdoFetch->formatDate($dateFormat, (int)$resourceTime);
                 $resource['idx'] = $idx++;
                 $resource['menutitle'] = !empty($resource['menutitle'])
                     ? $resource['menutitle']
