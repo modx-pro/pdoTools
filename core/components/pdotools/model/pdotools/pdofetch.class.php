@@ -26,6 +26,8 @@ class pdoFetch extends pdoTools
     private static $warnedSortFallback = false;
     /** @var boolean $warnedSortbyJson Whether invalid sortby JSON was already logged in this process */
     private static $warnedSortbyJson = false;
+    /** @var boolean $warnedSortbyAlias Whether a {field, direction} sortby entry was already logged in this process */
+    private static $warnedSortbyAlias = false;
     /** @var boolean $warnedTvFiltersName Whether a malformed tvFilters name was already logged in this process */
     private static $warnedTvFiltersName = false;
 
@@ -1571,15 +1573,15 @@ class pdoFetch extends pdoTools
                     if (is_array($sortValue)) {
                         $field = null;
                         $direction = null;
-                        if (isset($sortValue['property'])) {
+                        if (array_key_exists('property', $sortValue)) {
                             $field = $sortValue['property'];
                             $direction = isset($sortValue['direction']) ? $sortValue['direction'] : null;
-                        } elseif (isset($sortValue['field']) || isset($sortValue['direction'])) {
+                        } elseif (array_key_exists('field', $sortValue) || array_key_exists('direction', $sortValue)) {
                             // The undocumented {field, direction} alias form:
                             // reject this entry instead of turning its keys
                             // into garbage sort fields (#528).
-                            if (!self::$warnedSortFallback) {
-                                self::$warnedSortFallback = true;
+                            if (!self::$warnedSortbyAlias) {
+                                self::$warnedSortbyAlias = true;
                                 $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] &sortby entry with "field"/"direction" keys is not supported and was skipped. Use "property"/"direction".');
                             }
                             $sortIndex++;
