@@ -638,8 +638,8 @@ class FenomX extends Fenom
         // {cache 'name' lifetime=60}...{/cache} — memoize the block
         // output in the MODX cache under 'fenomcache/<context>/<name>',
         // so the same block name cannot serve another context (#519).
-        // Names are static string literals; '/', '..' segments and
-        // backslashes are rejected, internal '/' is allowed. A cache
+        // Names are static string literals; a leading '/', '..' segments
+        // and backslashes are rejected, an internal '/' is allowed. A cache
         // miss is checked strictly (=== false || === null), so empty
         // and '0' contents are cached correctly too. `lifetime` is in
         // seconds (0 = no expiry) and may be given positionally.
