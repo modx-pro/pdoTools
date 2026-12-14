@@ -317,7 +317,9 @@ class pdoFetch extends pdoTools
                 && ($limit === 0 || $fetched < $limit)
                 && ($fetched > 0 || $offset === 0)
             ) {
-                $total = $offset + (int)$fetched;
+                // String, like the COUNT path (PDO::fetchColumn), so the
+                // placeholder type does not depend on the code path.
+                $total = (string)($offset + (int)$fetched);
                 if ($this->hasTotalVar()) {
                     $this->modx->setPlaceholder($this->config['totalVar'], $total);
                 }
@@ -1736,7 +1738,7 @@ class pdoFetch extends pdoTools
                                 $this->addTime('Sort field <b>' . $part . '</b> not found in class <b>' . $this->config['class'] . '</b>, sorted by <b>' . $this->pk . '</b> instead');
                                 if (!self::$warnedSortFallback) {
                                     self::$warnedSortFallback = true;
-                                    $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Sort field "' . $part . '" was not found in class "' . $this->config['class'] . '" and was replaced by the primary key. Check the &sortby value.');
+                                    $this->modx->log(modX::LOG_LEVEL_WARN, '[pdoTools] Sort field "' . $part . '" was not found in class "' . $this->config['class'] . '" and was replaced by the primary key. Check the &sortby value.');
                                 }
                                 $part = $fallbackSortby;
                             }

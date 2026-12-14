@@ -86,6 +86,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - [#520] [pdoTitle] Array `?query[]=`/`?page[]=` parameters ignored instead of TypeError.
 - [#522] [pdoTools] Minor robustness: trimmed `return`, `preg_quote` TV names, malformed `tvFilters` logged and skipped, LIKE wildcards escaped in bare values (trailing `%` keeps prefix meaning), sortby warnings once per process, `formatDate(null)` safe, `@FILE` outside paths logged by basename, `limit` lexicon documents `limit=0` per snippet.
 - [#527] [pdoParser] Boolean-false FastField values render empty instead of leaving the raw tag.
+- [#548] [pdoFetch] The `setTotal` short-circuit for short pages now writes the placeholder as a string, like the `COUNT` path.
+- [#549] [pdoFetch] The sort-field PK fallback logs at WARN level instead of ERROR (the default `sortby` on non-resource classes is by design).
 - [#529] [pdoPage] Canonical base segment no longer duplicated in `web` contexts; absolute canonical kept when `base_url` is not part of `site_url`.
 
 ## [2.14.0-pl] - 2026-09-01
