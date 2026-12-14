@@ -14,13 +14,18 @@ $providerSource = is_file($base . 'src/Fenom/Provider.php')
     ? file_get_contents($base . 'src/Fenom/Provider.php')
     : '';
 if (strpos($templateSource, 'function commentSafe') === false
-    || strpos($templateSource, 'self::commentSafe') === false
+    || substr_count($templateSource, 'self::commentSafe') < 2
     || strpos($providerSource, 'function _isInside') === false
-    || strpos($providerSource, '$this->_isInside') === false
+    || strpos($providerSource, '$this->_isInside($path)') === false
 ) {
     fwrite(STDERR, "Fenom security patch is not applied (Template::commentSafe / Provider::_isInside missing in {$base}). "
         . "Run composer install in core/components/pdotools or php scripts/patch-fenom.php; refusing to build the transport package (#511).\n");
     exit(1);
+}
+
+// Drop patch leftovers anywhere in the vendor tree (manual patch runs).
+foreach (glob($base . 'src/Fenom/*.{orig,rej}', GLOB_BRACE) ?: array() as $leftover) {
+    @unlink($leftover);
 }
 
 // Clean base dir

@@ -31,7 +31,7 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
       - name: Lint sources
-        run: find core/components/pdotools/model core/components/pdotools/elements core/components/pdotools/tests _build/ci-install-package.php -name '*.php' -exec php -l {} +
+        run: find core/components/pdotools/model core/components/pdotools/elements core/components/pdotools/tests core/components/pdotools/scripts _build/ci-install-package.php _build/resolvers _build/build.prepare.php _build/build.config.php -name '*.php' -exec php -l {} +
 
   unit:
     name: Unit
