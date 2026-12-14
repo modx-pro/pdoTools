@@ -296,14 +296,18 @@ class SmokeTest extends ModxTestCase
         $this->assertStringContainsString('admin', $users);
 
         // pdoSitemap renders a urlset for the children. forceXML=0: the
-        // default exits the process with the XML body. Assert by id: URL
-        // shape (alias vs ?id=) depends on friendly_urls settings.
+        // default exits the process with the XML body. Accept either URL
+        // form: ?id=N with friendly_urls off, the alias path with it on.
         $sitemap = (string)$this->runSnippet('pdoSitemap', array(
             'parents' => $this->parentId,
             'forceXML' => 0,
         ));
         $this->assertStringContainsString('<urlset', $sitemap);
-        $this->assertStringContainsString('id=' . $this->childIds['SmokeAlpha'], $sitemap);
+        $this->assertTrue(
+            strpos($sitemap, 'id=' . $this->childIds['SmokeAlpha']) !== false
+            || strpos($sitemap, '__test-smoke-smokealpha') !== false,
+            'Sitemap must link SmokeAlpha by id or by alias'
+        );
 
         // pdoCrumbs on the child resource shows its parent chain.
         $previousResource = $this->modx()->resource;

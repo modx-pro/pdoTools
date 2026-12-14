@@ -1574,6 +1574,16 @@ class pdoFetch extends pdoTools
                         if (isset($sortValue['property'])) {
                             $field = $sortValue['property'];
                             $direction = isset($sortValue['direction']) ? $sortValue['direction'] : null;
+                        } elseif (isset($sortValue['field']) || isset($sortValue['direction'])) {
+                            // The undocumented {field, direction} alias form:
+                            // reject this entry instead of turning its keys
+                            // into garbage sort fields (#528).
+                            if (!self::$warnedSortFallback) {
+                                self::$warnedSortFallback = true;
+                                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] &sortby entry with "field"/"direction" keys is not supported and was skipped. Use "property"/"direction".');
+                            }
+                            $sortIndex++;
+                            continue;
                         } else {
                             foreach ($sortValue as $pairField => $pairDirection) {
                                 list($pairField, $embeddedDirection) = $extractEmbedded((string)$pairField);
@@ -1724,7 +1734,7 @@ class pdoFetch extends pdoTools
                                 $this->addTime('Sort field <b>' . $part . '</b> not found in class <b>' . $this->config['class'] . '</b>, sorted by <b>' . $this->pk . '</b> instead');
                                 if (!self::$warnedSortFallback) {
                                     self::$warnedSortFallback = true;
-                                    $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Sort field "' . $part . '" was not found in class "' . $this->config['class'] . '" and was replaced by the primary key. Check the &sortby value (malformed JSON entries are dropped).');
+                                    $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Sort field "' . $part . '" was not found in class "' . $this->config['class'] . '" and was replaced by the primary key. Check the &sortby value.');
                                 }
                                 $part = $fallbackSortby;
                             }
