@@ -142,7 +142,16 @@ abstract class ModxTestCase extends TestCase
         if ($lookup) {
             $object = self::$modx->getObject($class, $lookup);
             if ($object) {
-                if ($isResourceClass = ($class === 'modResource' || is_a($class, 'modResource', true))) {
+                $isResourceClass = ($class === 'modResource' || is_a($class, 'modResource', true));
+                // Only test-owned leftovers may be removed: a real resource
+                // that happens to share an alias must not be touched.
+                $isTestOwned = strpos((string)$object->get('pagetitle'), '__test') === 0
+                    || strpos((string)$object->get('alias'), '__test') === 0
+                    || strpos((string)$object->get('name'), '__test') === 0
+                    || strpos((string)$object->get('username'), '__test') === 0;
+                if ($isResourceClass && !$isTestOwned) {
+                    // Not ours: fall through and create a fresh object.
+                } elseif ($isResourceClass) {
                     // Resources carry a whole tree: remove leftovers (with
                     // descendants) so exact-tree assertions stay deterministic
                     // across repeated runs on a dirty database.
@@ -150,7 +159,16 @@ abstract class ModxTestCase extends TestCase
                 } else {
                     $object->fromArray($fields, '', true, true);
                     $this->assertTrue($object->save(), 'Failed to save reused test object of class ' . $class);
-                    $this->created[] = array($class, $object->get($object->getPK()));
+                    $pk = self::$modx->getPK($class);
+                    if (is_array($pk)) {
+                        $pkValue = array();
+                        foreach ($pk as $pkField) {
+                            $pkValue[$pkField] = $object->get($pkField);
+                        }
+                    } else {
+                        $pkValue = $object->get($pk);
+                    }
+                    $this->created[] = array($class, $pkValue);
 
                     return $object;
                 }
