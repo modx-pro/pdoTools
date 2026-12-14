@@ -68,6 +68,10 @@ class microMODX
                 $data = $this->modx->context->toArray();
                 $this->setStore('context', $data, 'fenom');
             }
+        } elseif ($name == 'context_key' && $this->modx->context) {
+            // Read fresh, not from the store: switchContext() must be
+            // visible to cache keys even on a reused instance (#519).
+            $data = $this->modx->context->get('key');
         }
 
         return $data;

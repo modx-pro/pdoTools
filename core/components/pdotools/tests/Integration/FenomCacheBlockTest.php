@@ -10,29 +10,29 @@ class FenomCacheBlockTest extends ModxTestCase
      * @var string[]
      */
     protected $cacheKeys = array(
-        'fenomcache/__test_357_main',
-        'fenomcache/__test_357_zero',
-        'fenomcache/__test_357_empty',
-        'fenomcache/__test_357_outer',
-        'fenomcache/__test_357_inner',
-        'fenomcache/__test_357_life1',
-        'fenomcache/__test_357_pos',
-        'fenomcache/0',
-        'fenomcache/app/block357',
+        '__test_357_main',
+        '__test_357_zero',
+        '__test_357_empty',
+        '__test_357_outer',
+        '__test_357_inner',
+        '__test_357_life1',
+        '__test_357_pos',
+        '0',
+        'app/block357',
     );
 
     protected function setUp(): void
     {
         parent::setUp();
         foreach ($this->cacheKeys as $key) {
-            $this->modx()->cacheManager->delete($key);
+            $this->modx()->cacheManager->delete($this->prefixed($key));
         }
     }
 
     protected function tearDown(): void
     {
         foreach ($this->cacheKeys as $key) {
-            $this->modx()->cacheManager->delete($key);
+            $this->modx()->cacheManager->delete($this->prefixed($key));
         }
         parent::tearDown();
     }
@@ -40,7 +40,7 @@ class FenomCacheBlockTest extends ModxTestCase
     /**
      * @param string $name chunk name in DB
      * @param string $content
-     * @param string $cacheKey full stored cache key (with prefix)
+     * @param string $cacheKey bare cache name (context prefix added at runtime)
      */
     protected function makeChunk($name, $content, $cacheKey)
     {
@@ -61,12 +61,23 @@ class FenomCacheBlockTest extends ModxTestCase
     }
 
     /**
-     * @param string $key stored (prefixed) cache key
+     * Context-scoped cache key used by the {cache} block (#519).
+     *
+     * @param string $name
+     * @return string
+     */
+    protected function prefixed($name)
+    {
+        return 'fenomcache/' . $this->modx()->context->get('key') . '/' . $name;
+    }
+
+    /**
+     * @param string $name bare cache name
      * @return mixed
      */
-    protected function cachedValue($key)
+    protected function cachedValue($name)
     {
-        return $this->modx()->cacheManager->get($key);
+        return $this->modx()->cacheManager->get($this->prefixed($name));
     }
 
     /**
@@ -157,12 +168,65 @@ class FenomCacheBlockTest extends ModxTestCase
         }
     }
 
+    /**
+     * The same block name in another context must not serve the first
+     * context's output (#519).
+     */
+    public function testCacheKeyIsScopedToContext()
+    {
+        $webTools = $this->makeChunk('__test_357_ctx_tpl', "{cache '__test_357_ctx' lifetime=3600}CTX{\$x}{/cache}", '__test_357_ctx');
+
+        $ctxKey = 'fenomcache/mgr/__test_357_ctx';
+        try {
+            $this->assertSame('CTXONE', $webTools->getChunk('__test_357_ctx_tpl', array('x' => 'ONE')));
+            $this->assertSame('CTXONE', $this->cachedValue('__test_357_ctx'));
+
+            // Same instance: the context key must be read fresh (#519).
+            $this->modx()->switchContext('mgr');
+            $this->assertSame('CTXTWO', $webTools->getChunk('__test_357_ctx_tpl', array('x' => 'TWO')));
+            $this->assertSame('CTXTWO', $this->modx()->cacheManager->get($ctxKey));
+
+            $this->modx()->switchContext('web');
+            $this->assertSame('CTXONE', $webTools->getChunk('__test_357_ctx_tpl', array('x' => 'THREE')));
+        } finally {
+            $this->modx()->switchContext('web');
+            $this->modx()->cacheManager->delete($ctxKey);
+        }
+    }
+
+    /**
+     * A throwing cache handler must not break the rendered block: get()
+     * is fail-open like set() (#519).
+     */
+    public function testCacheFailuresAreFailOpen()
+    {
+        $tools = $this->makeChunk('__test_357_failopen_tpl', "{cache '__test_357_failopen' lifetime=3600}OPEN{\$x}{/cache}", '__test_357_failopen');
+        $modx = $this->modx();
+        $original = $modx->cacheManager;
+        $modx->cacheManager = new class($modx) extends \modCacheManager {
+            public function get($key, $options = array())
+            {
+                throw new \RuntimeException('cache get failed');
+            }
+
+            public function set($key, &$var, $lifetime = 0, $options = array())
+            {
+                throw new \RuntimeException('cache set failed');
+            }
+        };
+        try {
+            $this->assertSame('OPENONE', $tools->getChunk('__test_357_failopen_tpl', array('x' => 'ONE')));
+        } finally {
+            $modx->cacheManager = $original;
+        }
+    }
+
     public function testCacheBlockHitServesStoredOutput()
     {
-        $tools = $this->makeChunk('__test_357_main_tpl', "{cache '__test_357_main' lifetime=3600}VAL{\$x}{/cache}", 'fenomcache/__test_357_main');
+        $tools = $this->makeChunk('__test_357_main_tpl', "{cache '__test_357_main' lifetime=3600}VAL{\$x}{/cache}", '__test_357_main');
 
         $this->assertSame('VALONE', $tools->getChunk('__test_357_main_tpl', array('x' => 'ONE')));
-        $this->assertSame('VALONE', $this->cachedValue('fenomcache/__test_357_main'));
+        $this->assertSame('VALONE', $this->cachedValue('__test_357_main'));
 
         // Second render with another value must come from the cache.
         $this->assertSame('VALONE', $tools->getChunk('__test_357_main_tpl', array('x' => 'TWO')));
@@ -170,14 +234,14 @@ class FenomCacheBlockTest extends ModxTestCase
 
     public function testFalsyContentsAreCachedStrictly()
     {
-        $tools = $this->makeChunk('__test_357_zero_tpl', "{cache '__test_357_zero' lifetime=3600}{\$x}{/cache}", 'fenomcache/__test_357_zero');
+        $tools = $this->makeChunk('__test_357_zero_tpl', "{cache '__test_357_zero' lifetime=3600}{\$x}{/cache}", '__test_357_zero');
         $this->assertSame('0', $tools->getChunk('__test_357_zero_tpl', array('x' => '0')));
-        $this->assertSame('0', $this->cachedValue('fenomcache/__test_357_zero'));
+        $this->assertSame('0', $this->cachedValue('__test_357_zero'));
         $this->assertSame('0', $tools->getChunk('__test_357_zero_tpl', array('x' => 'ZZZ')));
 
-        $tools = $this->makeChunk('__test_357_empty_tpl', "{cache '__test_357_empty' lifetime=3600}{\$x}{/cache}", 'fenomcache/__test_357_empty');
+        $tools = $this->makeChunk('__test_357_empty_tpl', "{cache '__test_357_empty' lifetime=3600}{\$x}{/cache}", '__test_357_empty');
         $this->assertSame('', $tools->getChunk('__test_357_empty_tpl', array('x' => '')));
-        $this->assertSame('', $this->cachedValue('fenomcache/__test_357_empty'));
+        $this->assertSame('', $this->cachedValue('__test_357_empty'));
         // Hit, not re-render: a new x still renders the stored empty string.
         $this->assertSame('', $tools->getChunk('__test_357_empty_tpl', array('x' => 'ZZZ')));
     }
@@ -191,33 +255,33 @@ class FenomCacheBlockTest extends ModxTestCase
         $tools = $this->makeChunk(
             '__test_357_options_tpl',
             "{cache '__test_357_options' lifetime=3600 options='something'}OPT{\$x}{/cache}",
-            'fenomcache/__test_357_options'
+            '__test_357_options'
         );
 
         $this->assertSame('', (string)$tools->getChunk('__test_357_options_tpl', array('x' => 'ONE')));
-        $cached = $this->cachedValue('fenomcache/__test_357_options');
+        $cached = $this->cachedValue('__test_357_options');
         $this->assertTrue($cached === false || $cached === null);
     }
 
     public function testVariableCacheNameIsRejected()
     {
-        $tools = $this->makeChunk('__test_357_varname_tpl', "{cache \$x}VAR{\$x}{/cache}", 'fenomcache/sneaky357');
+        $tools = $this->makeChunk('__test_357_varname_tpl', "{cache \$x}VAR{\$x}{/cache}", 'sneaky357');
 
         // Compilation fails inside pdoTools (logged, empty template):
         // nothing is rendered and nothing is cached under the variable.
         $this->assertSame('', (string)$tools->getChunk('__test_357_varname_tpl', array('x' => 'sneaky357')));
-        $cached = $this->cachedValue('fenomcache/sneaky357');
+        $cached = $this->cachedValue('sneaky357');
         $this->assertTrue($cached === false || $cached === null);
     }
 
     public function testSlashCacheNameIsRejected()
     {
-        $tools = $this->makeChunk('__test_357_slash_tpl', "{cache '__test_357/../escape357'}SL{\$x}{/cache}", 'fenomcache/__test_357/../escape357');
+        $tools = $this->makeChunk('__test_357_slash_tpl', "{cache '__test_357/../escape357'}SL{\$x}{/cache}", '__test_357/../escape357');
 
         // Names with '..' segments are rejected at compile time:
         // nothing renders and nothing is cached under the slashed key.
         $this->assertSame('', (string)$tools->getChunk('__test_357_slash_tpl', array('x' => 'ONE')));
-        $cached = $this->cachedValue('fenomcache/__test_357/../escape357');
+        $cached = $this->cachedValue('__test_357/../escape357');
         $this->assertTrue($cached === false || $cached === null);
     }
 
@@ -226,14 +290,14 @@ class FenomCacheBlockTest extends ModxTestCase
         $tools = $this->makeChunk(
             '__test_357_nested_tpl',
             "{cache '__test_357_outer' lifetime=3600}OUT[{cache '__test_357_inner' lifetime=3600}IN{\$x}{/cache}]{/cache}",
-            'fenomcache/__test_357_outer'
+            '__test_357_outer'
         );
-        $this->cacheKeys[] = 'fenomcache/__test_357_inner';
+        $this->cacheKeys[] = '__test_357_inner';
 
         $this->assertSame('OUT[INONE]', $tools->getChunk('__test_357_nested_tpl', array('x' => 'ONE')));
         $this->assertSame('OUT[INONE]', $tools->getChunk('__test_357_nested_tpl', array('x' => 'TWO')));
-        $this->assertSame('OUT[INONE]', $this->cachedValue('fenomcache/__test_357_outer'));
-        $this->assertSame('INONE', $this->cachedValue('fenomcache/__test_357_inner'));
+        $this->assertSame('OUT[INONE]', $this->cachedValue('__test_357_outer'));
+        $this->assertSame('INONE', $this->cachedValue('__test_357_inner'));
     }
 
     public function testExceptionInsideBlockDoesNotLeakOutputBuffer()
@@ -241,9 +305,9 @@ class FenomCacheBlockTest extends ModxTestCase
         $tools = $this->makeChunk(
             '__test_357_throw_tpl',
             "BEFORE[{cache '__test_357_throw' lifetime=3600}BODY{\$x|preg_split:'/a/e'}{/cache}]AFTERMARKER",
-            'fenomcache/__test_357_throw'
+            '__test_357_throw'
         );
-        $plain = $this->makeChunk('__test_357_throwplain_tpl', "BEFOREP[{\$x|preg_split:'/a/e'}]AFTERP", 'fenomcache/__test_357_throwplain');
+        $plain = $this->makeChunk('__test_357_throwplain_tpl', "BEFOREP[{\$x|preg_split:'/a/e'}]AFTERP", '__test_357_throwplain');
 
         $before = ob_get_level();
         $tools->getChunk('__test_357_throw_tpl', array('x' => 'aaa'));
@@ -256,13 +320,13 @@ class FenomCacheBlockTest extends ModxTestCase
         // The cache block must not leave its own buffer open: same delta
         // as the genuinely throwing template without {cache}.
         $this->assertSame($deltaPlain, $deltaCache);
-        $cached = $this->cachedValue('fenomcache/__test_357_throw');
+        $cached = $this->cachedValue('__test_357_throw');
         $this->assertTrue($cached === false || $cached === null);
     }
 
     public function testLifetimeExpiry()
     {
-        $tools = $this->makeChunk('__test_357_life1_tpl', "{cache '__test_357_life1' lifetime=1}L1{\$x}{/cache}", 'fenomcache/__test_357_life1');
+        $tools = $this->makeChunk('__test_357_life1_tpl', "{cache '__test_357_life1' lifetime=1}L1{\$x}{/cache}", '__test_357_life1');
 
         $this->assertSame('L1ONE', $tools->getChunk('__test_357_life1_tpl', array('x' => 'ONE')));
         sleep(2);
@@ -271,16 +335,16 @@ class FenomCacheBlockTest extends ModxTestCase
 
     public function testPositionalLifetimeZeroNameAndInternalSlash()
     {
-        $tools = $this->makeChunk('__test_357_pos_tpl', "{cache '__test_357_pos' 3600}POS{\$x}{/cache}", 'fenomcache/__test_357_pos');
+        $tools = $this->makeChunk('__test_357_pos_tpl', "{cache '__test_357_pos' 3600}POS{\$x}{/cache}", '__test_357_pos');
         $this->assertSame('POSONE', $tools->getChunk('__test_357_pos_tpl', array('x' => 'ONE')));
-        $this->assertSame('POSONE', $this->cachedValue('fenomcache/__test_357_pos'));
+        $this->assertSame('POSONE', $this->cachedValue('__test_357_pos'));
 
-        $tools = $this->makeChunk('__test_357_zeroname_tpl', "{cache '0'}ZERO{\$x}{/cache}", 'fenomcache/0');
+        $tools = $this->makeChunk('__test_357_zeroname_tpl', "{cache '0'}ZERO{\$x}{/cache}", '0');
         $this->assertSame('ZEROONE', $tools->getChunk('__test_357_zeroname_tpl', array('x' => 'ONE')));
-        $this->assertSame('ZEROONE', $this->cachedValue('fenomcache/0'));
+        $this->assertSame('ZEROONE', $this->cachedValue('0'));
 
-        $tools = $this->makeChunk('__test_357_slashok_tpl', "{cache 'app/block357'}SLASH{\$x}{/cache}", 'fenomcache/app/block357');
+        $tools = $this->makeChunk('__test_357_slashok_tpl', "{cache 'app/block357'}SLASH{\$x}{/cache}", 'app/block357');
         $this->assertSame('SLASHONE', $tools->getChunk('__test_357_slashok_tpl', array('x' => 'ONE')));
-        $this->assertSame('SLASHONE', $this->cachedValue('fenomcache/app/block357'));
+        $this->assertSame('SLASHONE', $this->cachedValue('app/block357'));
     }
 }
