@@ -821,10 +821,15 @@ class pdoFetch extends pdoTools
 
                 // A bare "DISTINCT field" list must be qualified,
                 // otherwise xPDO quotes the whole string as a single
-                // identifier (#311).
+                // identifier (#311). A token followed by "(" is a function
+                // call (DISTINCT COUNT(*), DISTINCT UPPER(col)), not a
+                // column, and must not be qualified (#516). Trailing list
+                // fields stay unqualified on purpose: they may belong to a
+                // joined table, so qualifying them with the main alias could
+                // produce invalid SQL; MySQL resolves them unambiguously.
                 if (is_string($fields)) {
-                    $fields = preg_replace_callback('/^\\s*DISTINCT\\s+([A-Za-z_][\\w]*|\\*)(?![\\w.])/i', function ($matches) use ($alias) {
-                        return 'DISTINCT ' . $alias . '.' . $matches[1];
+                    $fields = preg_replace_callback('/^(\\s*DISTINCT\\s+)([A-Za-z_][\\w]*|\\*)(?![\\w.])(?!\\s*\\()/i', function ($matches) use ($alias) {
+                        return $matches[1] . $alias . '.' . $matches[2];
                     }, $fields, 1);
                 }
 

@@ -245,6 +245,44 @@ class SnippetPdoResourcesTest extends ModxTestCase
         $this->assertSame('__test448_child', $output);
     }
 
+    /**
+     * DISTINCT with a function must not be qualified as a column (#516).
+     */
+    public function testDistinctWithFunctionIsNotQualified()
+    {
+        $sql = (string)$this->runSnippet('pdoResources', array(
+            'parents' => 0,
+            'select' => 'DISTINCT COUNT(*) AS cnt',
+            'return' => 'sql',
+        ));
+        $this->assertStringContainsString('DISTINCT COUNT(*)', $sql);
+        $this->assertStringNotContainsString('modResource.COUNT(*)', $sql);
+
+        // A space before the parenthesis is still a function call.
+        $sql = (string)$this->runSnippet('pdoResources', array(
+            'parents' => 0,
+            'select' => 'DISTINCT COUNT (*) AS cnt',
+            'return' => 'sql',
+        ));
+        $this->assertStringNotContainsString('modResource.COUNT', $sql);
+
+        // Any function name is left alone, not just COUNT.
+        $sql = (string)$this->runSnippet('pdoResources', array(
+            'parents' => 0,
+            'select' => 'DISTINCT UPPER(pagetitle) AS u',
+            'return' => 'sql',
+        ));
+        $this->assertStringNotContainsString('modResource.UPPER', $sql);
+
+        // The original DISTINCT spelling is preserved and fields still qualify.
+        $sql = (string)$this->runSnippet('pdoResources', array(
+            'parents' => 0,
+            'select' => 'distinct pagetitle',
+            'return' => 'sql',
+        ));
+        $this->assertStringContainsString('distinct modResource.pagetitle', $sql);
+    }
+
     public function testCheckPermissionsInjectsCompositePk()
     {
         $user = $this->createObject('modUser', array(
