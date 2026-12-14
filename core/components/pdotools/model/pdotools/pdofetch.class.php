@@ -398,7 +398,7 @@ class pdoFetch extends pdoTools
             $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] ' . $message . ' The total placeholder was reset to 0.');
         }
         if ($this->hasTotalVar()) {
-            $this->modx->setPlaceholder($this->config['totalVar'], 0);
+            $this->modx->setPlaceholder($this->config['totalVar'], '0');
         }
     }
 

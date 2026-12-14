@@ -1385,7 +1385,7 @@ class pdoTools
             }
             $this->addTime('Permissions were not checked: class has no primary key');
             if (!empty($this->config['totalVar']) && !empty($this->config['setTotal'])) {
-                $this->modx->setPlaceholder($this->config['totalVar'], 0);
+                $this->modx->setPlaceholder($this->config['totalVar'], '0');
             }
 
             return array();
@@ -1437,7 +1437,7 @@ class pdoTools
 
         $this->addTime('Checked for permissions "' . implode(',', array_keys($permissions)) . '"');
         if (!empty($this->config['totalVar']) && !empty($this->config['setTotal'])) {
-            $this->modx->setPlaceholder($this->config['totalVar'], $total);
+            $this->modx->setPlaceholder($this->config['totalVar'], (string)$total);
         }
 
         // Unset rows leave sparse keys, which json_encode() turns into an

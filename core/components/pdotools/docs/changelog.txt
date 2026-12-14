@@ -83,7 +83,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - [#517] [pdoFetch] Failed `setTotal` resets the placeholder to `0`; unnormalizable selects count via a minimal projection.
 - [#518] [pdoFetch] Short pages skip the extra `COUNT` query (`offset + fetched`); full pages still count.
 - [#519] [Fenom] `{cache}` keys are context-scoped; cache `get()` failures are fail-open.
-- [#520] [pdoTitle] Array `?query[]=`/`?page[]=` parameters ignored instead of TypeError.
+- [#520] [pdoTitle] Array `?query[]=`/`?page[]=` parameters ignored instead of TypeError; the search value is HTML-escaped for attribute contexts in custom `tplSearch` templates.
 - [#522] [pdoTools] Minor robustness: trimmed `return`, `preg_quote` TV names, malformed `tvFilters` logged and skipped, LIKE wildcards escaped in bare values (trailing `%` keeps prefix meaning), sortby warnings once per process, `formatDate(null)` safe, `@FILE` outside paths logged by basename, `limit` lexicon documents `limit=0` per snippet.
 - [#527] [pdoParser] Boolean-false FastField values render empty instead of leaving the raw tag.
 - [#548] [pdoFetch] The `setTotal` short-circuit for short pages now writes the placeholder as a string, like the `COUNT` path.
