@@ -672,7 +672,9 @@ class FenomX extends Fenom
                 $scope['context'] = $scope->tpl->tmpVar();
                 $nameLiteral = var_export('/' . $name, true);
 
-                return "{$scope['context']} = (string)\$var[\"_modx\"]->context_key;\n"
+                // The context key is hashed: it comes from the DB and may
+                // contain path separators, which must not shape the cache path.
+                return "{$scope['context']} = md5((string)\$var[\"_modx\"]->context_key);\n"
                     . "{$scope['name']} = 'fenomcache/' . {$scope['context']} . {$nameLiteral};\n"
                     . "{$scope['var']} = null;\n"
                     . "try {\n"

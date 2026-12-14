@@ -68,7 +68,7 @@ class FenomCacheBlockTest extends ModxTestCase
      */
     protected function prefixed($name)
     {
-        return 'fenomcache/' . $this->modx()->context->get('key') . '/' . $name;
+        return 'fenomcache/' . md5((string)$this->modx()->context->get('key')) . '/' . $name;
     }
 
     /**
@@ -176,7 +176,7 @@ class FenomCacheBlockTest extends ModxTestCase
     {
         $webTools = $this->makeChunk('__test_357_ctx_tpl', "{cache '__test_357_ctx' lifetime=3600}CTX{\$x}{/cache}", '__test_357_ctx');
 
-        $ctxKey = 'fenomcache/mgr/__test_357_ctx';
+        $ctxKey = 'fenomcache/' . md5('mgr') . '/__test_357_ctx';
         try {
             $this->assertSame('CTXONE', $webTools->getChunk('__test_357_ctx_tpl', array('x' => 'ONE')));
             $this->assertSame('CTXONE', $this->cachedValue('__test_357_ctx'));
