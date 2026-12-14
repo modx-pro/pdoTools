@@ -91,6 +91,94 @@ class SnippetPdoFetchTotalTest extends ModxTestCase
         $this->assertSame('2', (string)$this->modx()->getPlaceholder('testTotal406'));
     }
 
+    /**
+     * When column normalization is impossible, a minimal projection keeps the
+     * count valid instead of failing on duplicate derived-table columns (#517).
+     */
+    public function testDuplicateColumnsFallBackToMinimalProjection()
+    {
+        $modx = $this->modx();
+        $fetch = new class($modx, array(
+            'class' => 'modResource',
+            'parents' => $this->parentId,
+            'innerJoin' => array('modUser' => array('alias' => 'User', 'on' => 'User.id = 1')),
+            'select' => array('modResource' => 'id,pagetitle', 'User' => 'id'),
+            'setTotal' => true,
+            'totalVar' => 'testTotal517',
+            'limit' => 2,
+            'return' => 'data',
+        )) extends \pdoFetch {
+            protected function normalizeCountColumns($countQuery)
+            {
+                return false;
+            }
+        };
+        $modx->setPlaceholder('testTotal517', '12345');
+        $rows = $fetch->run();
+
+        $this->assertIsArray($rows);
+        $this->assertCount(2, $rows);
+        $this->assertSame('5', (string)$modx->getPlaceholder('testTotal517'));
+    }
+
+    /**
+     * Real path with duplicate wildcard columns from a join: either the
+     * normalization or the minimal projection must produce a valid count.
+     */
+    public function testSetTotalWithDuplicateWildcardColumns()
+    {
+        $this->resources(array(
+            'limit' => 2,
+            'setTotal' => 1,
+            'totalVar' => 'testTotal517dup',
+            'innerJoin' => array('modUser' => array('alias' => 'User', 'on' => 'User.id = 1')),
+            'select' => array('modResource' => '*', 'User' => '*'),
+        ));
+
+        $this->assertSame('5', (string)$this->modx()->getPlaceholder('testTotal517dup'));
+    }
+
+    /**
+     * A failing count must reset the placeholder instead of leaving the total
+     * of a previous snippet call (#517).
+     */
+    public function testFailedTotalResetsPlaceholder()
+    {
+        $modx = $this->modx();
+        $fetch = new class($modx, array(
+            'class' => 'modResource',
+            'parents' => $this->parentId,
+            'innerJoin' => array('modUser' => array('alias' => 'User', 'on' => 'User.id = 1')),
+            'select' => array('modResource' => 'id,pagetitle', 'User' => 'id'),
+            'setTotal' => true,
+            'totalVar' => 'testTotal517fail',
+            'limit' => 2,
+            'return' => 'data',
+        )) extends \pdoFetch {
+            protected function normalizeCountColumns($countQuery)
+            {
+                return false;
+            }
+
+            protected function useMinimalCountProjection($countQuery)
+            {
+                return false;
+            }
+        };
+        // First call succeeds and sets a real total...
+        $this->resources(array(
+            'limit' => 2,
+            'setTotal' => 1,
+            'totalVar' => 'testTotal517fail',
+        ));
+        $this->assertSame('5', (string)$modx->getPlaceholder('testTotal517fail'));
+
+        // ...then a second call fails to count and must not leave it stale.
+        $fetch->run();
+
+        $this->assertSame('0', (string)$modx->getPlaceholder('testTotal517fail'));
+    }
+
     public function testSqlReturnContainsNoCalcFoundRows()
     {
         $sql = $this->resources(array(

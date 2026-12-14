@@ -20,6 +20,8 @@ class pdoFetch extends pdoTools
     private static $warnedSensitiveUserSelect = false;
     /** @var string|null $modUserTableName Cached modUser table name */
     protected $modUserTableName;
+    /** @var boolean $warnedSetTotal Whether the total-count failure was already logged in this process */
+    private static $warnedSetTotal = false;
 
 
     /**
@@ -301,12 +303,17 @@ class pdoFetch extends pdoTools
             $countQuery = clone $this->query;
             $countQuery->limit(0);
             $countQuery->query['sortby'] = array();
-            // Best effort: uniquify derived column names when the select is
-            // parsable; otherwise fall back to counting the original select
-            // as-is instead of giving up on the total entirely.
-            $this->normalizeCountColumns($countQuery);
+            // Cheapest exact count first: a constant projection keeps rows
+            // and GROUP BY groups. When DISTINCT/HAVING/UNION need the
+            // original select, normalize the derived column names instead
+            // (duplicate names in a derived table are rejected by MySQL, #517).
+            if (!$this->useMinimalCountProjection($countQuery)
+                && !$this->normalizeCountColumns($countQuery)
+            ) {
+                $this->addTime('Total rows query keeps the original select: DISTINCT/HAVING/UNION cannot be reduced');
+            }
             if (!$countQuery->construct()) {
-                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Could not construct total rows query');
+                $this->setTotalFailed('Could not construct total rows query');
 
                 return;
             }
@@ -316,7 +323,7 @@ class pdoFetch extends pdoTools
                 $countQuery->bindings
             );
             if (!$q->stmt) {
-                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Could not prepare total rows query');
+                $this->setTotalFailed('Could not prepare total rows query');
 
                 return;
             }
@@ -324,7 +331,7 @@ class pdoFetch extends pdoTools
             $tstart = microtime(true);
             if (!$q->stmt->execute()) {
                 $errors = $q->stmt->errorInfo();
-                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Could not execute total rows query: ' . (isset($errors[0]) ? $errors[0] : '') . ': ' . (isset($errors[2]) ? $errors[2] : ''));
+                $this->setTotalFailed('Could not execute total rows query: ' . (isset($errors[0]) ? $errors[0] : '') . ': ' . (isset($errors[2]) ? $errors[2] : ''));
 
                 return;
             }
@@ -333,14 +340,66 @@ class pdoFetch extends pdoTools
 
             $total = $q->stmt->fetch(PDO::FETCH_COLUMN);
             if ($total === false) {
-                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Could not fetch total rows count');
+                $this->setTotalFailed('Could not fetch total rows count');
 
                 return;
             }
-            $this->modx->setPlaceholder($this->config['totalVar'], $total);
+            if (isset($this->config['totalVar']) && $this->config['totalVar'] !== '') {
+                $this->modx->setPlaceholder($this->config['totalVar'], $total);
+            }
 
             $this->addTime('Total rows: <b>' . $total . '</b>', microtime(true) - $time);
         }
+    }
+
+
+    /**
+     * Reports a failed total count and resets the placeholder, so a previous
+     * snippet call cannot leave a stale total (#517).
+     *
+     * @param string $message
+     */
+    protected function setTotalFailed($message)
+    {
+        $this->addTime($message);
+        if (!self::$warnedSetTotal) {
+            self::$warnedSetTotal = true;
+            $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] ' . $message . ' The total placeholder was reset to 0.');
+        }
+        if (isset($this->config['totalVar']) && $this->config['totalVar'] !== '') {
+            $this->modx->setPlaceholder($this->config['totalVar'], 0);
+        }
+    }
+
+
+    /**
+     * Count a minimal projection when column normalization is not possible:
+     * "SELECT 1" keeps the row count, and with GROUP BY it counts groups.
+     * DISTINCT, HAVING and UNION need the original select, so they are left
+     * untouched as a documented limitation.
+     *
+     * @param xPDOQuery $countQuery
+     * @return bool
+     */
+    protected function useMinimalCountProjection($countQuery)
+    {
+        if (!empty($countQuery->query['having'])
+            || !empty($countQuery->query['distinct'])
+            || !empty($countQuery->query['union'])
+            || empty($countQuery->query['columns'])
+            || !is_array($countQuery->query['columns'])
+        ) {
+            return false;
+        }
+        foreach ($countQuery->query['columns'] as $column) {
+            if (is_string($column) && preg_match('/^\s*DISTINCT\b/i', $column)) {
+                return false;
+            }
+        }
+        // xPDO escapes a bare "1" as an identifier; the alias keeps it raw.
+        $countQuery->query['columns'] = array('1 AS _pdo_total');
+
+        return true;
     }
 
 
