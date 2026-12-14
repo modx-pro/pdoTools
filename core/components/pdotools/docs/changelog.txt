@@ -9,14 +9,14 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
-- [#357] [Fenom] `{cache}` block tag: context-scoped `fenomcache/` key, static literal names only (internal `/` allowed), `lifetime` defaults to `0`.
+- [#357] [Fenom] `{cache}` block tag: context-scoped `fenomcache/` key, static literal names only (internal `/` allowed), `lifetime` defaults to `0`; fragments must not contain user-specific data.
 - [pdoFetch] `supportsCategoryMemberExists()` for component adapters.
 
 ### Security
 
-- [#511] [Fenom] CVE-2021-46433 backported to bundled Fenom 2.12.1 (pinned): `commentSafe()` in compiled comments, `Provider::_isInside()` path containment; patch via composer hooks, build guard, versioned compile id/eval keys, compiled cache cleared on upgrade.
+- [#511] [Fenom] CVE-2021-46433 backported to bundled Fenom 2.12.1 (pinned): `commentSafe()` in compiled comments, `Provider::_isInside()` path containment; patch via composer hooks, build guard, versioned compile id/eval keys, compiled cache cleared on install/upgrade. No PHP floor, API or MODX baseline changes.
 - [#418] [pdoFetch] Sensitive modUser fields stripped from all return modes (unless the setting is disabled).
-- [#514] [pdoFetch] Sensitive modUser columns can no longer be re-exposed via `&select` aliases, joins, wildcards or subqueries; Fenom `user` surfaces honour the opt-out and no longer crash without a profile.
+- [#514] [pdoFetch] Sensitive modUser columns can no longer be re-exposed via `&select` aliases, joins, wildcards or subqueries; Fenom `user` surfaces honour the opt-out, no longer crash without a profile, and return the user id for `id`.
 
 ### Changed
 
@@ -27,7 +27,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - [#311] [pdoFetch] Bare `DISTINCT field` selects, commas in nested functions, backticked TV names in `sortby`; embedded direction honoured only without explicit `sortdir`.
 - [#313] [pdoTools] `@FILE` honours `elementsPath` outside the base path; `..` segments resolved.
-- [#413] [pdoTools] Snippet properties synced with runtime (missing props added, defaults aligned; stored `sortdirTV`/`depth` defaults change on upgrade); standalone `pdoResources` enables `setTotal`; `moreTpl` uses `btn-primary`.
+- [#413] [pdoTools] Snippet properties synced with runtime (missing props added, defaults aligned; stored `sortdirTV`/`depth` defaults change on upgrade); standalone `pdoResources` enables `setTotal` unless explicitly disabled; pdoCrumbs `&limit=0` normalizes to depth 10; `moreTpl` uses `btn-primary`.
 - [#453] [Fenom] `file:` provider no longer falls back to the core cache silently (last-resort fallback logged).
 - [#452] [Fenom] `setCompileDir()` honours absolute paths as given (single-segment paths still re-anchored).
 - [#451] [pdoTools] `pdotools_cache_path`, `pdotools_file_chunk_extensions`, `pdotools_fenom_syntax`, `pdotools_remove_user_sensitive_data` registered in the transport.
@@ -46,10 +46,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - [#433] [pdoNeighbors] `&limit=0` means unlimited.
 - [#437] [pdoNeighbors] `&toPlaceholder` honoured together with `&toSeparatePlaceholders`.
 - [#436] [pdoFetch] Array `&parents` no longer TypeErrors; pdoNeighbors normalizes too.
-- [#435] [pdoNeighbors] Explicit `&return` no longer breaks the snippet.
+- [#435] [pdoNeighbors] Explicit `&return` (`data`/`json`/`serialize`/`sql`/`ids`, unknown → `chunks`) no longer breaks the snippet.
 - [#432] [pdoSitemap] `&return=data` with `&forceXML=1` no longer passes an array to `exit()`.
 - [#429] [pdoFetch] `&sortby` accepts JSON field lists and `{property, direction}` objects (string or array).
-- [#431] [pdoUsers/pdoResources] `&toPlaceholder` works in `return=data`; both placeholder modes apply in chunks mode.
+- [#431] [pdoUsers] [pdoResources] `&toPlaceholder` works in `return=data`; both placeholder modes apply in chunks mode.
 - [#430] [pdoUsers] String `&select` limits fields; resource-only params logged and ignored (falsy values still pass through inertly).
 - [#428] [pdoUsers] Unknown `&groups`/`&roles`/`&users` names log instead of disabling the filter.
 - [#427] [pdoUsers] `-` on `&groups`/`&roles` excludes users, not membership rows.
@@ -67,7 +67,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - [#412] [pdoUsers] `&class` honoured for modUser subclasses; non-modUser classes rejected with a log entry.
 - [#411] [pdoSitemap] `&searchable` now maps to `hideUnsearchable`.
 - [#408] [pdoMenu] Weblink content `0` is a valid link target.
-- [#402] [pdoTools] `!` prefix in Fenom element calls warned.
+- [#402] [pdoTools] Warns on a `!` prefix in Fenom element calls (it does not defer execution).
 - [#395] [pdoField] TV lookup resolves uppercase names case-insensitively.
 - [#388] [pdoPage] No trailing slash on canonical/prev/next link tags (HTML5 void elements).
 - [#382] [pdoFetch] `where` condition preserved when combined with `tvFilters`.
@@ -84,7 +84,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - [#518] [pdoFetch] Short pages skip the extra `COUNT` query (`offset + fetched`); full pages still count.
 - [#519] [Fenom] `{cache}` keys are context-scoped; cache `get()` failures are fail-open.
 - [#520] [pdoTitle] Array `?query[]=`/`?page[]=` parameters ignored instead of TypeError.
-- [#522] [pdoTools] Minor robustness: trimmed `return`, `preg_quote` TV names, malformed `tvFilters` logged and skipped, LIKE wildcards escaped in bare values, sortby warnings once per process, `formatDate(null)` safe, `@FILE` outside paths logged by basename, `limit` lexicon documents `limit=0` per snippet.
+- [#522] [pdoTools] Minor robustness: trimmed `return`, `preg_quote` TV names, malformed `tvFilters` logged and skipped, LIKE wildcards escaped in bare values (trailing `%` keeps prefix meaning), sortby warnings once per process, `formatDate(null)` safe, `@FILE` outside paths logged by basename, `limit` lexicon documents `limit=0` per snippet.
 - [#527] [pdoParser] Boolean-false FastField values render empty instead of leaving the raw tag.
 - [#529] [pdoPage] Canonical base segment no longer duplicated in `web` contexts; absolute canonical kept when `base_url` is not part of `site_url`.
 
