@@ -252,6 +252,13 @@ class pdoParser extends modParser
             }
         }
 
+        // modParser treats false/null as "tag not processed" and leaves the
+        // raw tag; every processed scalar (incl. null from a missing TV)
+        // becomes a string here (#527).
+        if ($processed && (is_scalar($output) || $output === null)) {
+            $output = (string)$output;
+        }
+
         // Processing output filters
         if ($processed) {
             if (strpos($outerTag, ':') !== false) {

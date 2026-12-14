@@ -136,6 +136,10 @@ class SnippetPdoResourcesTest extends ModxTestCase
         ));
         $this->refreshModx();
 
+        // Precondition: this driver must surface published=0 as boolean
+        // false, otherwise the assertion below cannot tell fix from no-op.
+        $this->assertFalse($this->modx()->getObject('modResource', (int)$doc->get('id'))->get('published'));
+
         $parser = new \pdoParser($this->modx());
         $content = '<[[#' . (int)$doc->get('id') . '.published]]>';
         $parser->processElementTags('', $content, false, false, '[[', ']]', array(), 3);
