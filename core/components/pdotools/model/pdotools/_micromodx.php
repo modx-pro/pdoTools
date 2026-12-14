@@ -60,6 +60,7 @@ class microMODX
                     unset($tmp['id']);
                     $data = array_merge($data, $tmp);
                 }
+                $data = $this->pdoTools->stripSensitiveUserData($data);
                 $this->setStore('user', $data, 'fenom');
             }
         } elseif ($name == 'context' && $this->modx->context) {

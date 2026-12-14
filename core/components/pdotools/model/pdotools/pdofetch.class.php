@@ -16,6 +16,10 @@ class pdoFetch extends pdoTools
     public $aliases;
     /** @var boolean $warnedPrepareTvAll Whether the prepareTVs/processTVs=1 without includeTVs case was already logged in this process */
     private static $warnedPrepareTvAll = false;
+    /** @var boolean $warnedSensitiveUserSelect Whether the sensitive modUser select cleanup was already logged in this process */
+    private static $warnedSensitiveUserSelect = false;
+    /** @var string|null $modUserTableName Cached modUser table name */
+    protected $modUserTableName;
 
 
     /**
@@ -105,7 +109,7 @@ class pdoFetch extends pdoTools
                 $rows = $this->query->stmt->fetchAll(PDO::FETCH_ASSOC);
                 $this->addTime('Rows fetched');
                 $rows = $this->checkPermissions($rows);
-                $rows = $this->cleanSensitiveUserFields($rows);
+                $rows = $this->cleanJoinedUserFields($rows);
                 // An empty includeContent must also drop the column from
                 // data-like results, not only from the select list: with
                 // useWeblinkUrl on it is selected for link building but
@@ -794,6 +798,12 @@ class pdoFetch extends pdoTools
                 } else {
                     $alias = $class;
                 }
+                // Never expose sensitive modUser columns: bare ones of a
+                // modUser query, qualified ones of a joined modUser (any
+                // alias) and aliased expressions such as "password AS pwd".
+                // The first pass also expands wildcards for modUser, because
+                // the metadata expansion below cannot keep "*" in a list.
+                $fields = $this->removeSensitiveUserSelectFields($fields, $class, $alias);
                 if (is_string($fields) && !preg_match('/\b' . $alias . '\b|\bAS\b|\bDISTINCT\b|\(|`/i',
                         $fields) && isset($this->modx->map[$class])
                 ) {
@@ -804,6 +814,10 @@ class pdoFetch extends pdoTools
                             array_map('trim', explode(',', $fields)));
                     }
                 }
+                // Second pass for lists expanded from "all".
+                $fields = $this->removeSensitiveUserSelectFields($fields, $class, $alias);
+                // Permission checks need the class PK in every row (#515).
+                $fields = $this->addPermissionPkToSelect($fields, $class, $alias);
 
                 // A bare "DISTINCT field" list must be qualified,
                 // otherwise xPDO quotes the whole string as a single
@@ -815,41 +829,9 @@ class pdoFetch extends pdoTools
                 }
 
                 if (is_string($fields) && strpos($fields, '(') !== false) {
-                    // Commas in functions: protect them at any nesting
-                    // depth — a first-level regexp cuts nested calls
-                    // like IF(SUM(x)/COUNT(*),1,0) apart (#311).
-                    $protected = '';
-                    $depth = 0;
-                    $inQuote = false;
-                    $length = strlen($fields);
-                    for ($i = 0; $i < $length; $i++) {
-                        $ch = $fields[$i];
-                        if ($inQuote) {
-                            if ($ch === "'") {
-                                // SQL escapes a quote by doubling it.
-                                if ($i + 1 < $length && $fields[$i + 1] === "'") {
-                                    $protected .= "''";
-                                    $i++;
-                                    continue;
-                                }
-                                $inQuote = false;
-                            }
-                        } elseif ($ch === "'") {
-                            $inQuote = true;
-                        } elseif ($ch === '(') {
-                            $depth++;
-                        } elseif ($ch === ')') {
-                            $depth = max(0, $depth - 1);
-                        } elseif ($ch === ',' && $depth > 0) {
-                            $ch = "\x1F";
-                        }
-                        $protected .= $ch;
-                    }
-                    $fields = explode(',', $protected);
-                    foreach ($fields as &$field) {
-                        $field = str_replace("\x1F", ',', $field);
-                    }
-                    unset($field);
+                    // Commas in functions stay inside one expression:
+                    // split at top-level commas only (#311).
+                    $fields = $this->splitSelectExpressions($fields);
                     $this->query->select($fields);
                     $this->addTime('Added selection of <b>' . $class . '</b>: <small>' . str_replace('`' . $alias . '`.',
                             '', implode(',', $fields)) . '</small>', microtime(true) - $time);
@@ -876,6 +858,497 @@ class pdoFetch extends pdoTools
             $this->config['select'] = array($this->config['class'] => implode(',', $columns));
             $this->addSelects();
         }
+    }
+
+
+    /**
+     * Forces the primary key into the select when &checkPermissions is used,
+     * so every row can actually be permission-checked (#515).
+     *
+     * @param mixed $fields
+     * @param string $class
+     * @param string $alias
+     *
+     * @return mixed
+     */
+    protected function addPermissionPkToSelect($fields, $class, $alias)
+    {
+        if (empty($this->config['checkPermissions'])
+            || $class !== $this->config['class']
+            || (string)$this->pk === ''
+        ) {
+            return $fields;
+        }
+        $pkFields = array_filter(array_map('trim', explode(',', (string)$this->pk)));
+        if (empty($pkFields)) {
+            return $fields;
+        }
+        $isAggregate = static function ($expression) {
+            return (bool)preg_match('/\b(COUNT|SUM|AVG|MIN|MAX)\s*\(/i', (string)$expression);
+        };
+        $escape = static function ($identifier) {
+            return '`' . str_replace('`', '``', (string)$identifier) . '`';
+        };
+        // The PK counts as selected only when every field of a composite PK
+        // is a standalone column of the main class (not a function argument,
+        // not a column of a joined class, not hidden behind another alias).
+        $missingPk = function ($expression) use ($pkFields, $alias) {
+            $found = array();
+            foreach ($this->splitSelectExpressions((string)$expression) as $part) {
+                $part = trim($part);
+                $outAlias = null;
+                if (preg_match('/\s+AS\s+`?([A-Za-z_][\w$]*)`?\s*$/i', $part, $match)) {
+                    $outAlias = strtolower($match[1]);
+                    $part = trim(substr($part, 0, -strlen($match[0])));
+                }
+                $qualifier = '';
+                if (preg_match('/^([A-Za-z_][\w$]*)\s*\.\s*/', $part, $match)) {
+                    $qualifier = strtolower($match[1]);
+                    $part = substr($part, strlen($match[0]));
+                }
+                if ($qualifier !== '' && $qualifier !== strtolower($alias)) {
+                    continue;
+                }
+                $column = strtolower(trim(str_replace('`', '', $part)));
+                if ($outAlias !== null && $outAlias !== $column) {
+                    continue;
+                }
+                $found[$column] = true;
+            }
+            $missing = array();
+            foreach ($pkFields as $pkField) {
+                if (!isset($found[strtolower($pkField)])) {
+                    $missing[] = $pkField;
+                }
+            }
+
+            return $missing;
+        };
+
+        if (is_array($fields)) {
+            $flat = array();
+            $collect = function ($value) use (&$collect, &$flat) {
+                if (is_array($value)) {
+                    foreach ($value as $item) {
+                        $collect($item);
+                    }
+                } elseif (is_string($value)) {
+                    $flat[] = $value;
+                }
+            };
+            foreach ($fields as $expression) {
+                $collect($expression);
+            }
+            foreach ($flat as $expression) {
+                if ($isAggregate($expression)
+                    || preg_match('/^\s*(?:`?[A-Za-z_][\w$]*`?\s*\.\s*)?\*\s*$/', $expression)
+                ) {
+                    return $fields;
+                }
+            }
+            foreach ($missingPk(implode(',', $flat)) as $pkField) {
+                $fields[] = $escape($alias) . '.' . $escape($pkField);
+            }
+
+            return $fields;
+        }
+        if (!is_string($fields)) {
+            return $fields;
+        }
+        $trimmed = strtolower(trim($fields));
+        if ($trimmed === '' || $trimmed === '*'
+            || $trimmed === 'all'
+            || $trimmed === strtolower($alias) . '.*'
+            || $trimmed === '`' . strtolower($alias) . '`.*'
+            || $isAggregate($fields)
+        ) {
+            return $fields;
+        }
+        $missing = $missingPk($fields);
+        foreach ($missing as $pkField) {
+            $fields .= ',' . $escape($alias) . '.' . $escape($pkField);
+        }
+
+        return $fields;
+    }
+
+
+    /**
+     * Removes select expressions that expose sensitive modUser columns.
+     *
+     * Covers bare columns of a modUser query, qualified columns of a joined
+     * modUser under any alias, and aliased expressions such as
+     * "password AS pwd" or "modUser.password AS secret". Row-level cleanup
+     * in cleanSensitiveUserFields() stays as the second line of defense.
+     *
+     * @param mixed $fields Select expression or field list
+     * @param string $class Class the fields belong to
+     * @param string $alias Alias of that class in the query
+     * @param bool $fallback Keep the PK when everything was removed
+     *
+     * @return mixed
+     */
+    protected function removeSensitiveUserSelectFields($fields, $class, $alias, $fallback = true)
+    {
+        if (!$this->modx->getOption('pdotools_remove_user_sensitive_data', null, true)) {
+            return $fields;
+        }
+        // xPDO select arrays are "alias => column expression", so only the
+        // values are sanitized; an entry whose column is removed is dropped.
+        if (is_array($fields)) {
+            $clean = array();
+            foreach ($fields as $key => $value) {
+                if (is_array($value)) {
+                    $value = $this->removeSensitiveUserSelectFields($value, $class, $alias, false);
+                    if (!empty($value)) {
+                        $clean[$key] = $value;
+                    }
+                    continue;
+                }
+                if (!is_string($value)) {
+                    $clean[$key] = $value;
+                    continue;
+                }
+                $value = $this->removeSensitiveUserSelectFields($value, $class, $alias, false);
+                if ($value !== '') {
+                    $clean[$key] = $value;
+                }
+            }
+            if (empty($clean) && $fallback) {
+                $clean[] = $this->getUserSelectFallback($class, $alias);
+            }
+
+            return $clean;
+        }
+        if (!is_string($fields) || $fields === '') {
+            return $fields;
+        }
+
+        $qualifiers = array();
+        foreach ((array)$this->aliases as $aliasName => $className) {
+            if (is_string($aliasName) && is_string($className)) {
+                $qualifiers[strtolower($aliasName)] = $className;
+            }
+        }
+        $qualifiers[strtolower($alias)] = $class;
+        $qualifiers[strtolower($class)] = $class;
+
+        if ($this->modUserTableName === null) {
+            $this->modUserTableName = strtolower(str_replace('`', '', (string)$this->modx->getTableName('modUser')));
+        }
+        $userSource = is_a($class, 'modUser', true);
+        foreach ($qualifiers as $qualifierClass) {
+            if (is_a($qualifierClass, 'modUser', true)) {
+                $userSource = true;
+                break;
+            }
+        }
+        if (!$userSource
+            && stripos($fields, 'moduser') === false
+            && ($this->modUserTableName === '' || stripos($fields, $this->modUserTableName) === false)
+        ) {
+            return $fields;
+        }
+
+        $kept = array();
+        $removed = array();
+        $hasComment = false;
+        foreach ($this->splitSelectExpressions($fields) as $expression) {
+            if ($expression === '') {
+                continue;
+            }
+            if (strpos($expression, '/*') !== false || strpos($expression, '--') !== false || strpos($expression, '#') !== false) {
+                // SQL comments carry no column semantics and xPDO escapes
+                // anything it cannot parse; drop them from the select list.
+                $expression = preg_replace('/\/\*(?!!).*?\*\//s', ' ', $expression);
+                $expression = preg_replace('/(^|\s)--(?=\s|$)[^\n]*/m', '$1 ', $expression);
+                $expression = preg_replace('/#[^\n]*/', ' ', $expression);
+                $expression = trim(preg_replace('/\s+/', ' ', (string)$expression));
+                if ($expression === '') {
+                    continue;
+                }
+            }
+            // Wildcards of modUser sources are expanded without sensitive
+            // columns; xPDO's own "alias.*" expansion also prefixes keys.
+            if (preg_match('/^\s*(DISTINCT\s+)?(?:`?([A-Za-z_][\w$]*)`?\s*\.\s*)?\*\s*$/i', $expression, $wildcard)) {
+                $distinct = !empty($wildcard[1]) ? 'DISTINCT ' : '';
+                $qualifier = !empty($wildcard[2]) ? strtolower($wildcard[2]) : '';
+                $wildcardClass = $qualifier !== ''
+                    ? (isset($qualifiers[$qualifier]) ? $qualifiers[$qualifier] : null)
+                    : $class;
+                $wildcardAlias = $qualifier !== '' ? $wildcard[2] : $alias;
+                if ($wildcardClass !== null
+                    && is_a($wildcardClass, 'modUser', true)
+                    && isset($this->modx->map[$wildcardClass])
+                ) {
+                    $columns = array_diff(
+                        array_keys($this->modx->getFieldMeta($wildcardClass)),
+                        self::SENSITIVE_USER_FIELDS
+                    );
+                    $expanded = $this->modx->getSelectColumns($wildcardClass, $wildcardAlias, '', $columns);
+                    if ($expanded !== '') {
+                        $kept[] = $distinct . $expanded;
+                        continue;
+                    }
+                }
+                $kept[] = $expression;
+                continue;
+            }
+            if ($this->selectExposesSensitiveUserField($expression, $class, $qualifiers)) {
+                $removed[] = $expression;
+            } else {
+                $kept[] = $expression;
+            }
+        }
+
+        if (!empty($removed)) {
+            // Only the number is logged: expressions are user input and may
+            // contain newlines, markup or literals that must not reach logs.
+            $this->addTime('Removed <b>' . count($removed) . '</b> sensitive modUser column expression(s) from the select');
+            if (!self::$warnedSensitiveUserSelect) {
+                self::$warnedSensitiveUserSelect = true;
+                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] ' . count($removed) . ' sensitive modUser column expression(s) were removed from the select. Set the pdotools_remove_user_sensitive_data system setting to 0 to disable this protection.');
+            }
+        }
+
+        if (empty($kept)) {
+            return $fallback ? $this->getUserSelectFallback($class, $alias) : '';
+        }
+
+        return implode(',', $kept);
+    }
+
+
+    /**
+     * Fallback select when every requested expression was sensitive: the PK
+     * of the class, or a wildcard (expanded on the next pass for modUser).
+     *
+     * @param string $class
+     * @param string $alias
+     *
+     * @return string
+     */
+    protected function getUserSelectFallback($class, $alias)
+    {
+        $escape = static function ($identifier) {
+            return '`' . str_replace('`', '``', (string)$identifier) . '`';
+        };
+        if (!isset($this->modx->map[$class])) {
+            return $escape($alias) . '.*';
+        }
+        $pk = $this->modx->getPK($class);
+        $pk = array_filter(array_map('trim', is_array($pk) ? $pk : array((string)$pk)));
+        if (empty($pk)) {
+            return $escape($alias) . '.*';
+        }
+        $fields = array();
+        foreach ($pk as $pkField) {
+            $fields[] = $escape($alias) . '.' . $escape($pkField);
+        }
+
+        return implode(',', $fields);
+    }
+
+
+    /**
+     * Splits a select expression by top-level commas, respecting quotes
+     * (including doubled and backslash-escaped ones), backticks and
+     * parentheses.
+     *
+     * @param string $fields
+     *
+     * @return array
+     */
+    protected function splitSelectExpressions($fields)
+    {
+        $parts = array();
+        $current = '';
+        $depth = 0;
+        $quote = null;
+        $length = strlen($fields);
+        for ($i = 0; $i < $length; $i++) {
+            $ch = $fields[$i];
+            if ($quote !== null) {
+                if ($ch === $quote) {
+                    if ($i + 1 < $length && $fields[$i + 1] === $quote) {
+                        $current .= $ch . $ch;
+                        $i++;
+                        continue;
+                    }
+                    $quote = null;
+                } elseif ($ch === '\\' && $quote !== '`' && $i + 1 < $length) {
+                    $current .= $ch . $fields[++$i];
+                    continue;
+                }
+                $current .= $ch;
+                continue;
+            }
+            if ($ch === "'" || $ch === '"' || $ch === '`') {
+                $quote = $ch;
+                $current .= $ch;
+                continue;
+            }
+            // SQL comments are opaque: a comma inside them is not a delimiter.
+            if ($ch === '/' && $i + 1 < $length && $fields[$i + 1] === '*') {
+                $end = strpos($fields, '*/', $i + 2);
+                $end = $end === false ? $length : $end + 2;
+                $current .= substr($fields, $i, $end - $i);
+                $i = $end - 1;
+                continue;
+            }
+            if ($ch === '-' && $i + 1 < $length && $fields[$i + 1] === '-'
+                && ($i + 2 >= $length || ctype_space($fields[$i + 2]))
+            ) {
+                $end = strpos($fields, "\n", $i + 2);
+                $end = $end === false ? $length : $end;
+                $current .= substr($fields, $i, $end - $i);
+                $i = $end - 1;
+                continue;
+            }
+            if ($ch === '#') {
+                $end = strpos($fields, "\n", $i + 1);
+                $end = $end === false ? $length : $end;
+                $current .= substr($fields, $i, $end - $i);
+                $i = $end - 1;
+                continue;
+            }
+            if ($ch === '(') {
+                $depth++;
+            } elseif ($ch === ')') {
+                $depth = max(0, $depth - 1);
+            } elseif ($ch === ',' && $depth === 0) {
+                $parts[] = trim($current);
+                $current = '';
+                continue;
+            }
+            $current .= $ch;
+        }
+        $parts[] = trim($current);
+
+        return $parts;
+    }
+
+
+    /**
+     * Whether a select expression reads a sensitive modUser column.
+     *
+     * @param string $expression
+     * @param string $class Class the select entry belongs to
+     * @param array $qualifiers Lowercase alias/class name => class name
+     *
+     * @return bool
+     */
+    protected function selectExposesSensitiveUserField($expression, $class, array $qualifiers)
+    {
+        $isUserClass = is_a($class, 'modUser', true);
+        // String literals are data, not columns.
+        $source = preg_replace("/'(?:[^'\\\\]|\\\\.|'')*'/", "''", (string)$expression);
+        $source = str_replace('`', '', (string)$source);
+        // SQL comments are not part of the expression.
+        $source = preg_replace('/\/\*(?!!).*?\*\//s', ' ', (string)$source);
+        $source = preg_replace('/(^|\s)--(?=\s|$)[^\n]*/m', '$1 ', (string)$source);
+        $source = preg_replace('/#[^\n]*/', ' ', (string)$source);
+        // Output aliases are not column references: "id AS password" is safe.
+        $source = preg_replace('/\bAS\s+[A-Za-z_][\w$]*/i', ' AS ', $source);
+        if (!preg_match_all('/(?:([A-Za-z_][\w$]*)\s*\.\s*)?([A-Za-z_][\w$]*)/', $source, $matches, PREG_SET_ORDER)) {
+            return false;
+        }
+
+        if ($this->modUserTableName === null) {
+            $this->modUserTableName = strtolower(str_replace('`', '', (string)$this->modx->getTableName('modUser')));
+        }
+        $userTable = $this->modUserTableName;
+        $userNames = array('moduser' => true);
+        foreach ($qualifiers as $qualifierName => $qualifierClass) {
+            if (is_a($qualifierClass, 'modUser', true)) {
+                $userNames[$qualifierName] = true;
+            }
+        }
+        // A bare sensitive column is suspicious when the expression itself
+        // touches modUser, e.g. a subquery "(SELECT password FROM modUser)".
+        $referencesUser = false;
+        foreach ($matches as $match) {
+            if (!empty($match[1])) {
+                $qualifier = strtolower($match[1]);
+                if ((isset($qualifiers[$qualifier]) && is_a($qualifiers[$qualifier], 'modUser', true))
+                    || ($userTable !== '' && strtolower($match[2]) === $userTable)
+                ) {
+                    $referencesUser = true;
+                }
+            } else {
+                $name = strtolower($match[2]);
+                if (isset($userNames[$name]) || ($userTable !== '' && $name === $userTable)) {
+                    $referencesUser = true;
+                }
+            }
+        }
+
+        $sensitive = array_flip(self::SENSITIVE_USER_FIELDS);
+        $hasJoinedUser = false;
+        foreach ($qualifiers as $qualifierClass) {
+            if (is_a($qualifierClass, 'modUser', true)) {
+                $hasJoinedUser = true;
+                break;
+            }
+        }
+        foreach ($matches as $match) {
+            $name = strtolower($match[2]);
+            if (!isset($sensitive[$name])) {
+                continue;
+            }
+            if (!empty($match[1])) {
+                $qualifier = strtolower($match[1]);
+                if (isset($qualifiers[$qualifier]) && is_a($qualifiers[$qualifier], 'modUser', true)) {
+                    return true;
+                }
+                // Unknown qualifier (e.g. a subquery-local alias "u"): the
+                // column is suspicious when the expression touches modUser.
+                if ($referencesUser) {
+                    return true;
+                }
+                // Qualified column of another table: not a modUser leak.
+                continue;
+            }
+            // A bare column of a query that selects or joins modUser may
+            // resolve to it, so it cannot be trusted either.
+            if ($isUserClass || $hasJoinedUser || $referencesUser) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
+    /**
+     * Runs sensitive-field cleanup when the main class or any joined class
+     * is a modUser.
+     *
+     * @param array $rows
+     *
+     * @return array
+     */
+    protected function cleanJoinedUserFields($rows)
+    {
+        $joinedUser = false;
+        $userAliases = array('moduser');
+        foreach ((array)$this->aliases as $aliasName => $className) {
+            if (is_string($className) && is_a($className, 'modUser', true)) {
+                $joinedUser = true;
+                if (is_string($aliasName)) {
+                    $userAliases[] = strtolower($aliasName);
+                }
+            }
+        }
+        if (is_a($this->config['class'], 'modUser', true)) {
+            $userAliases[] = strtolower($this->config['class']);
+        }
+
+        if ($joinedUser || is_a($this->config['class'], 'modUser', true)) {
+            return $this->cleanJoinedSensitiveUserFields($rows, array_values(array_unique($userAliases)));
+        }
+
+        return $this->cleanSensitiveUserFields($rows);
     }
 
 
@@ -1875,7 +2348,7 @@ class pdoFetch extends pdoTools
                 $rows = array();
             } else {
                 $rows = $instance->checkPermissions($rows);
-                $rows = $instance->cleanSensitiveUserFields($rows);
+                $rows = $instance->cleanJoinedUserFields($rows);
                 $rows = $instance->prepareRows($rows);
             }
             $instance->addTime('Total rows: ' . count($rows));
