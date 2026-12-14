@@ -184,19 +184,22 @@ class SnippetPdoFieldTest extends ModxTestCase
 
     /**
      * With the default (empty) prepareTVs, included TVs are still
-     * prepared (#513): prepareRows() must run its prepare pass, which
-     * is visible as the timings entry below.
+     * prepared (#513). Checked on the data, not on the showLog output:
+     * the log is only appended for a manager session (#526).
      */
     public function testDefaultPrepareTVsPreparesIncludedTVs()
     {
-        $out = $this->runSnippet('pdoResources', array(
+        $rows = $this->runSnippet('pdoResources', array(
             'parents' => 0,
             'where' => array('id' => $this->targetId),
             'includeTVs' => 'tileImage395x',
-            'showLog' => 1,
+            'return' => 'data',
         ));
 
-        $this->assertStringContainsString('Prepared and processed TVs', (string)$out);
+        $this->assertIsArray($rows);
+        $this->assertCount(1, $rows);
+        $this->assertArrayHasKey('tv.tileImage395x', $rows[0]);
+        $this->assertSame('TILE395_IMAGE_VALUE', $rows[0]['tv.tileImage395x']);
     }
 
     /**
