@@ -24,6 +24,10 @@ class pdoFetch extends pdoTools
     private static $warnedSetTotal = false;
     /** @var boolean $warnedSortFallback Whether an unusable sort field was already logged in this process */
     private static $warnedSortFallback = false;
+    /** @var boolean $warnedSortbyJson Whether invalid sortby JSON was already logged in this process */
+    private static $warnedSortbyJson = false;
+    /** @var boolean $warnedTvFiltersName Whether a malformed tvFilters name was already logged in this process */
+    private static $warnedTvFiltersName = false;
 
 
     /**
@@ -1491,8 +1495,8 @@ class pdoFetch extends pdoTools
                 // Invalid JSON falls back to the plain field interpretation
                 // instead of leaving $tmp null for the code below.
                 if (!is_array($decodedSorts) && json_last_error() !== JSON_ERROR_NONE) {
-                    if (!self::$warnedSortFallback) {
-                        self::$warnedSortFallback = true;
+                    if (!self::$warnedSortbyJson) {
+                        self::$warnedSortbyJson = true;
                         $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] &sortby is not valid JSON and was used as a plain field name.');
                     }
                 }
@@ -1642,6 +1646,7 @@ class pdoFetch extends pdoTools
             if (preg_match_all('#`TV(.*?)`#', $sortby, $matches)) {
                 foreach ($matches[1] as $tv) {
                     if (array_key_exists($tv, $this->config['tvsJoin'])) {
+                        $tv = preg_quote($tv, '#');
                         $params = $this->config['tvsJoin'][$tv]['tv'];
                         switch ($params['type']) {
                             case 'number':
@@ -2282,7 +2287,11 @@ class pdoFetch extends pdoTools
                 if ($foundOperator && $name !== '' && !preg_match('/^[\w-]+$/', $name) && preg_match('/\w/', $name)) {
                     // An operator with a malformed TV name is a wrong filter,
                     // not a bare value: fail loudly instead of matching any TV.
-                    $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] &tvFilters has a malformed TV name in "' . $filter . '"; the condition was skipped. Use the bare value form without an operator to search any TV.');
+                    // Logged once per process, without the raw value.
+                    if (!self::$warnedTvFiltersName) {
+                        self::$warnedTvFiltersName = true;
+                        $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] &tvFilters has a malformed TV name; that condition was skipped. Use the bare value form without an operator to search any TV.');
+                    }
                     continue;
                 }
                 if (!$foundOperator || !preg_match('/^[\w-]+$/', $name)) {
@@ -2297,13 +2306,14 @@ class pdoFetch extends pdoTools
                     // cannot act as jokers; a trailing "%" keeps its
                     // documented prefix-search meaning.
                     $pattern = $filter;
-                    if (substr($pattern, -1) === '%') {
-                        $pattern = substr($pattern, 0, -1) . "\x01";
+                    $trailingWildcard = '';
+                    if ($pattern !== '' && substr($pattern, -1) === '%') {
+                        $trailingWildcard = '%';
+                        $pattern = substr($pattern, 0, -1);
                     }
-                    $pattern = str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), $pattern);
-                    $pattern = str_replace("\x01", '%', $pattern);
+                    $pattern = str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), $pattern) . $trailingWildcard;
                     // Numeric bare values stay unquoted, as before.
-                    $pattern = is_numeric($filter) ? $filter : $this->modx->quote($pattern);
+                    $pattern = is_numeric($pattern) && $trailingWildcard === '' ? $pattern : $this->modx->quote($pattern);
                     $condition[] = "EXISTS (SELECT 1 FROM {$tvTable} `tvf` WHERE `tvf`.`contentid` = `{$targetAlias}`.`id` AND `tvf`.`value` LIKE {$pattern})";
                     continue;
                 }
