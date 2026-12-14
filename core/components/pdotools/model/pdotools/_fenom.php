@@ -387,13 +387,19 @@ class FenomX extends Fenom
                 $id = $modx->user->get('id');
             }
             $output = '';
+            $data = array();
             /** @var modUser $user */
-            if ($user = $modx->getObjectGraph('modUser', '{"Profile":{}}', $id)) {
-                $data = array_merge($user->toArray(), $user->Profile->toArray());
-                foreach (pdotools::SENSITIVE_USER_FIELDS as $sensitiveField) {
-                    unset($data[$sensitiveField]);
+            if ($user = $modx->getObject('modUser', $id)) {
+                $data = $user->toArray();
+                /** @var modUserProfile $profile */
+                if ($profile = $user->Profile) {
+                    $tmp = $profile->toArray();
+                    unset($tmp['id']);
+                    $data = array_merge($data, $tmp);
                 }
-
+                $data = $pdo->stripSensitiveUserData($data);
+            }
+            if (!empty($data)) {
                 if (strpos($field, 'extended.') === 0 && isset($data['extended'][substr($field, 9)])) {
                     $output = $data['extended'][substr($field, 9)];
                 } elseif (strpos($field, 'remote_data.') === 0 && isset($data['remote_data'][substr($field, 12)])) {

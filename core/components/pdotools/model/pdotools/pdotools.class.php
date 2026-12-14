@@ -37,6 +37,10 @@ class pdoTools
     private static $warnedSensitiveUserFields = false;
     /** @var boolean $warnedReturnTpl Whether the deprecated return=tpl alias was already logged in this process */
     protected static $warnedReturnTpl = false;
+    /** @var boolean $warnedPermissionsMissingPk Whether the missing-PK permission failure was already logged in this process */
+    private static $warnedPermissionsMissingPk = false;
+    /** @var boolean $warnedPermissionsNoPkClass Whether the no-PK-class permission failure was already logged in this process */
+    private static $warnedPermissionsNoPkClass = false;
     /** @var boolean $warnedCacheKeyAlias Whether the cache_key+cacheKey conflict was already logged in this process */
     protected static $warnedCacheKeyAlias = false;
     /** @var array<string,IntlDateFormatter> Cached date formatters by locale|pattern */
@@ -1367,34 +1371,49 @@ class pdoTools
         }
         $pk = $this->modx->getPK($this->config['class']);
         $pkFields = $pk === null ? array() : (array)$pk;
-        $warnedMissingPk = false;
-        foreach ($rows as $key => $row) {
-            if (empty($pkFields)) {
-                break;
+        if (empty($pkFields)) {
+            if (!self::$warnedPermissionsNoPkClass) {
+                self::$warnedPermissionsNoPkClass = true;
+                $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Permissions could not be checked: class "' . $this->config['class'] . '" has no primary key. Refusing to return unchecked rows.');
             }
+            $this->addTime('Permissions were not checked: class has no primary key');
+            if (!empty($this->config['totalVar']) && !empty($this->config['setTotal'])) {
+                $this->modx->setPlaceholder($this->config['totalVar'], 0);
+            }
+
+            return array();
+        }
+        foreach ($rows as $key => $row) {
             if (is_array($row)) {
                 $pkValues = array();
                 $missing = false;
                 foreach ($pkFields as $pkField) {
-                    if (!isset($row[$pkField])) {
+                    if (!array_key_exists($pkField, $row) || $row[$pkField] === null) {
                         $missing = true;
                         break;
                     }
                     $pkValues[$pkField] = $row[$pkField];
                 }
                 if ($missing) {
-                    // No primary key in the row (e.g. a select without it):
-                    // the row cannot be permission-checked, keep it as-is.
-                    if (!$warnedMissingPk) {
-                        $warnedMissingPk = true;
-                        $this->addTime('Rows without the primary key (' . implode(',', $pkFields) . ') were not permission-checked');
+                    // No primary key in the row: the permission check cannot
+                    // be performed, so the row must not be shown (#515).
+                    if (!self::$warnedPermissionsMissingPk) {
+                        self::$warnedPermissionsMissingPk = true;
+                        $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Rows without the primary key (' . implode(',', $pkFields) . ') were excluded from results because their permissions could not be checked. Include the primary key in &select when using &checkPermissions.');
                     }
+                    $this->addTime('Rows without the primary key (' . implode(',', $pkFields) . ') were excluded from results');
+                    unset($rows[$key]);
+                    $total = max(0, $total - 1);
                     continue;
                 }
             } elseif (is_scalar($row) && count($pkFields) === 1) {
                 // Scalar rows (e.g. an ids list) carry the PK value itself.
                 $pkValues = array($pkFields[0] => $row);
             } else {
+                // A composite PK cannot be reconstructed from a scalar row:
+                // fail closed instead of returning it unchecked.
+                unset($rows[$key]);
+                $total = max(0, $total - 1);
                 continue;
             }
             /** @var modAccessibleObject $object */
@@ -1405,7 +1424,7 @@ class pdoTools
             if ($object instanceof modAccessibleObject && !$object->checkPolicy($permissions)) {
                 unset($rows[$key]);
                 $this->addTime($this->config['class'] . ' #' . implode(',', $pkValues) . ' was excluded from results, because you do not have enough permissions');
-                $total--;
+                $total = max(0, $total - 1);
             }
         }
 
@@ -1414,7 +1433,9 @@ class pdoTools
             $this->modx->setPlaceholder($this->config['totalVar'], $total);
         }
 
-        return $rows;
+        // Unset rows leave sparse keys, which json_encode() turns into an
+        // object instead of a list (#515).
+        return array_values($rows);
     }
 
 
@@ -1429,9 +1450,39 @@ class pdoTools
      */
     public function cleanSensitiveUserFields($rows = array())
     {
+        return $this->cleanSensitiveUserRows($rows, false);
+    }
+
+
+    /**
+     * Same as cleanSensitiveUserFields(), but also cleans when a modUser is
+     * joined to a non-modUser main class (bare sensitive keys may then come
+     * from it).
+     *
+     * @param array $rows
+     * @param array $userAliases Lowercase aliases of modUser in the query,
+     * used to recognise underscore-joined keys without over-stripping
+     *
+     * @return array
+     */
+    public function cleanJoinedSensitiveUserFields($rows = array(), array $userAliases = array())
+    {
+        return $this->cleanSensitiveUserRows($rows, true, $userAliases);
+    }
+
+
+    /**
+     * @param array $rows
+     * @param bool $joinedUser Whether a modUser is joined to the main class
+     * @param array $userAliases Lowercase aliases of modUser in the query
+     *
+     * @return array
+     */
+    protected function cleanSensitiveUserRows($rows, $joinedUser, array $userAliases = array())
+    {
         if (empty($rows)
             || empty($this->config['class'])
-            || !is_a($this->config['class'], 'modUser', true)
+            || (!$joinedUser && !is_a($this->config['class'], 'modUser', true))
             || !$this->modx->getOption('pdotools_remove_user_sensitive_data', null, true)
         ) {
             return $rows;
@@ -1444,13 +1495,31 @@ class pdoTools
                 continue;
             }
             foreach (array_keys($row) as $field) {
-                // Match bare and aliased keys (e.g. "modUser.password").
+                // Match bare and aliased keys ("modUser.password") and
+                // xPDO underscore-joined ones ("modUser_password",
+                // "User_remote_data").
                 $normalized = strtolower(str_replace('`', '', (string)$field));
                 $dotPos = strrpos($normalized, '.');
                 if ($dotPos !== false) {
                     $normalized = substr($normalized, $dotPos + 1);
                 }
-                if (isset($sensitive[$normalized])) {
+                $isSensitive = isset($sensitive[$normalized]);
+                if (!$isSensitive) {
+                    foreach (self::SENSITIVE_USER_FIELDS as $sensitiveField) {
+                        $suffix = '_' . $sensitiveField;
+                        if (substr($normalized, -strlen($suffix)) !== $suffix) {
+                            continue;
+                        }
+                        // Only a known modUser alias may prefix the column:
+                        // "foo_password" of another join is not a user secret.
+                        $prefix = substr($normalized, 0, -strlen($suffix));
+                        if (!empty($userAliases) && in_array($prefix, $userAliases, true)) {
+                            $isSensitive = true;
+                            break;
+                        }
+                    }
+                }
+                if ($isSensitive) {
                     unset($row[$field]);
                     $removed = true;
                 }
@@ -1467,6 +1536,30 @@ class pdoTools
 
         return $rows;
     }
+
+
+    /**
+     * Remove sensitive modUser fields from a data array when the protection
+     * setting is enabled. Shared by the Fenom user surfaces.
+     *
+     * @param array $data
+     *
+     * @return array
+     */
+    public function stripSensitiveUserData($data)
+    {
+        if (!is_array($data)
+            || !$this->modx->getOption('pdotools_remove_user_sensitive_data', null, true)
+        ) {
+            return $data;
+        }
+        foreach (self::SENSITIVE_USER_FIELDS as $field) {
+            unset($data[$field]);
+        }
+
+        return $data;
+    }
+
 
 
     /**

@@ -62,7 +62,7 @@ if (!empty($parents) && (is_string($parents) || is_array($parents))) {
 } else {
     $ids = $pdoFetch->getCollection('modResource', ['parent' => $resource->parent], $params);
 }
-// getCollection may drop rows in checkPermissions, leaving sparse keys.
+// Keep a list even if a caller-supplied collection has sparse keys.
 $ids = array_values((array)$ids);
 
 $found = false;

@@ -218,8 +218,8 @@ class SnippetPdoResourcesTest extends ModxTestCase
     }
 
     /**
-     * A select without the primary key field must not raise undefined
-     * index notices in checkPermissions (#448); rows are kept unchecked.
+     * A select without the primary key must not raise notices: pdoFetch
+     * injects the PK so the row is still permission-checked (#515).
      */
     public function testCheckPermissionsWithoutPkInSelect()
     {
@@ -243,5 +243,91 @@ class SnippetPdoResourcesTest extends ModxTestCase
         ));
 
         $this->assertSame('__test448_child', $output);
+    }
+
+    public function testCheckPermissionsInjectsCompositePk()
+    {
+        $user = $this->createObject('modUser', array(
+            'username' => '__test515_user',
+            'password' => '__test515_pass',
+            'active' => 1,
+        ));
+        $this->createObject('modUserSetting', array(
+            'user' => (int)$user->get('id'),
+            'key' => '__test515_key',
+            'value' => 'v',
+            'namespace' => 'pdotools',
+        ));
+        $this->refreshModx();
+
+        $rows = $this->runSnippet('pdoResources', array(
+            'class' => 'modUserSetting',
+            'where' => array('modUserSetting.user' => (int)$user->get('id')),
+            'select' => 'key',
+            'checkPermissions' => 'load',
+            'sortby' => 'modUserSetting.key',
+            'sortdir' => 'ASC',
+            'return' => 'data',
+        ));
+
+        $this->assertIsArray($rows);
+        $this->assertNotEmpty($rows);
+        $this->assertArrayHasKey('user', $rows[0]);
+        $this->assertArrayHasKey('key', $rows[0]);
+    }
+
+    public function testCheckPermissionsDoesNotCountJoinedColumnAsPk()
+    {
+        $user = $this->modx()->getObject('modUser', array('username' => 'admin'));
+        $userId = $user ? (int)$user->get('id') : 1;
+        $rows = $this->runSnippet('pdoResources', array(
+            'class' => 'modUserProfile',
+            'where' => array('modUserProfile.internalKey' => $userId),
+            'innerJoin' => array(
+                'modUser' => array(
+                    'alias' => 'User',
+                    'on' => 'User.id = modUserProfile.internalKey',
+                ),
+            ),
+            'select' => array('modUserProfile' => 'internalKey,User.id'),
+            'checkPermissions' => 'load',
+            'sortby' => 'modUserProfile.internalKey',
+            'sortdir' => 'ASC',
+            'return' => 'data',
+        ));
+
+        $this->assertIsArray($rows);
+        $this->assertNotEmpty($rows);
+        $this->assertArrayHasKey('id', $rows[0]);
+    }
+
+    public function testCheckPermissionsAggregateSelectFailsClosed()
+    {
+        $rows = $this->runSnippet('pdoResources', array(
+            'class' => 'modResource',
+            'where' => array('id' => (int)$this->modx()->resource->get('id')),
+            'select' => 'COUNT(*) AS cnt',
+            'checkPermissions' => 'load',
+            'return' => 'data',
+        ));
+
+        $this->assertSame(array(), $rows);
+    }
+
+    public function testCheckPermissionsDropsRowsWithoutPkAndReindexes()
+    {
+        $tools = new \pdotools($this->modx(), array(
+            'class' => 'modResource',
+            'checkPermissions' => 'load',
+        ));
+        $rows = $tools->checkPermissions(array(
+            0 => array('pagetitle' => 'no-pk'),
+            1 => array('id' => (int)$this->modx()->getOption('site_start', null, 1), 'pagetitle' => 'with-pk'),
+        ));
+
+        $this->assertCount(1, $rows);
+        $this->assertArrayHasKey(0, $rows);
+        $this->assertArrayNotHasKey(1, $rows);
+        $this->assertStringStartsWith('[', json_encode($rows));
     }
 }
