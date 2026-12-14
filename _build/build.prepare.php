@@ -4,6 +4,25 @@ $root = dirname(dirname(__FILE__)) . '/';
 require_once $root . '_build/includes/functions.php';
 $base = $root . 'core/components/pdotools/vendor/fenom/fenom/';
 
+// The bundled Fenom 2.12.1 must carry the security backport
+// (Template::commentSafe / Provider::_isInside, #511); refuse to build
+// a transport package from an unpatched vendor tree.
+$templateSource = is_file($base . 'src/Fenom/Template.php')
+    ? file_get_contents($base . 'src/Fenom/Template.php')
+    : '';
+$providerSource = is_file($base . 'src/Fenom/Provider.php')
+    ? file_get_contents($base . 'src/Fenom/Provider.php')
+    : '';
+if (strpos($templateSource, 'function commentSafe') === false
+    || strpos($templateSource, 'self::commentSafe') === false
+    || strpos($providerSource, 'function _isInside') === false
+    || strpos($providerSource, '$this->_isInside') === false
+) {
+    fwrite(STDERR, "Fenom security patch is not applied (Template::commentSafe / Provider::_isInside missing in {$base}). "
+        . "Run composer install in core/components/pdotools or php scripts/patch-fenom.php; refusing to build the transport package (#511).\n");
+    exit(1);
+}
+
 // Clean base dir
 if ($dirs = @scandir($base)) {
     foreach ($dirs as $dir) {

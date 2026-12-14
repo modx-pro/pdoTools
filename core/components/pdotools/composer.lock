@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e82b40bd6ceba00d4e8281e43a7d8ca6",
+    "content-hash": "c8b172999279bc962e5764b6e5337b99",
     "packages": [
         {
             "name": "fenom/fenom",

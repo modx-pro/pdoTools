@@ -9,7 +9,7 @@ Library for MODX Revolution for creating fast snippets and using file elements i
 Main features
 - Building queries with xPDO.
 - Retrieving results with PDO.
-- Includes the Fenom template engine.
+- Includes the Fenom template engine (2.12.1 with backported security fixes).
 - pdoTools::getChunk() processes placeholders faster than modX::getChunk().
 - pdoTools::runSnippet() is faster and more flexible than modX::runSnippet().
 - File elements (@FILE, @INLINE, @TEMPLATE).

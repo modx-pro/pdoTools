@@ -1,0 +1,94 @@
+--- a/src/Fenom/Template.php
++++ b/src/Fenom/Template.php
+@@ -393,11 +393,26 @@
+             return;
+         } else {
+             $this->_line += substr_count($source, "\n");
+-            $this->_body .= "<?php\n/* {$this->_name}:{$this->_line}: {$source} */\n $code ?>";
++            $this->_body .= "<?php\n/* " . self::commentSafe("{$this->_name}:{$this->_line}: {$source}") . " */\n $code ?>";
+         }
+     }
+ 
+     /**
++     * Make text safe to place inside a PHP block comment of the compiled code:
++     * a "*" followed by "/" would end the comment early.
++     *
++     * Backport from Fenom 3.1.1 (CVE-2021-46433 / GHSA-674v-3g2w-84gx);
++     * kept in the untyped 2.x signature on purpose.
++     *
++     * @param string $text
++     * @return string
++     */
++    public static function commentSafe($text)
++    {
++        return str_replace('*/', '* /', $text);
++    }
++
++    /**
+      * @param $tag_name
+      */
+     public function ignore($tag_name)
+@@ -432,7 +447,7 @@
+     {
+         $before = $this->_before ? implode("\n", $this->_before) . "\n" : "";
+         return "<?php \n" .
+-        "/** Fenom template '" . $this->_name . "' compiled at " . date('Y-m-d H:i:s') . " */\n" .
++        "/** Fenom template '" . self::commentSafe($this->_name) . "' compiled at " . date('Y-m-d H:i:s') . " */\n" .
+         $before . // some code 'before' template
+         "return new Fenom\\Render(\$fenom, " . $this->_getClosureSource() . ", array(\n" .
+         "\t'options' => {$this->_options},\n" .
+--- a/src/Fenom/Provider.php
++++ b/src/Fenom/Provider.php
+@@ -147,7 +147,7 @@
+     protected function _getTemplatePath($tpl)
+     {
+         $path = realpath($this->_path . "/" . $tpl);
+-        if ($path && strpos($path, $this->_path) === 0) {
++        if ($path && $this->_isInside($path)) {
+             return $path;
+         } else {
+             throw new \RuntimeException("Template $tpl not found");
+@@ -155,12 +155,24 @@
+     }
+ 
+     /**
++     * Check that a resolved path is inside the template directory.
++     * The trailing separator matters: /path/templates_other starts with /path/templates too.
++     * Backport from Fenom 3.1.1; kept in the untyped 2.x signature on purpose.
++     * @param string $path real path
++     * @return bool
++     */
++    protected function _isInside($path)
++    {
++        return strpos($path, rtrim($this->_path, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) === 0;
++    }
++
++    /**
+      * @param string $tpl
+      * @return bool
+      */
+     public function templateExists($tpl)
+     {
+-        return ($path = realpath($this->_path . "/" . $tpl)) && strpos($path, $this->_path) === 0;
++        return ($path = realpath($this->_path . "/" . $tpl)) && $this->_isInside($path);
+     }
+ 
+     /**
+@@ -172,11 +184,14 @@
+     public function verify(array $templates)
+     {
+         foreach ($templates as $template => $mtime) {
+-            $template = $this->_path . '/' . $template;
++            $path = realpath($this->_path . '/' . $template);
++            if (!$path || !$this->_isInside($path)) {
++                return false;
++            }
+             if($this->_clear_cache) {
+-                clearstatcache(true, $template);
++                clearstatcache(true, $path);
+             }
+-            if (@filemtime($template) !== $mtime) {
++            if (filemtime($path) !== $mtime) {
+                 return false;
+             }
+ 
