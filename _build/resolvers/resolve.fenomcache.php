@@ -47,7 +47,7 @@ if ($object->xpdo) {
                 // absolute paths are used as-is, relative and root-only
                 // paths are anchored at MODX_CORE_PATH (#452, #511).
                 $dir = rtrim(str_replace('\\', '/', $cachePath), '/') . '/file';
-                $windowsAbsolute = (bool)preg_match('#^([a-zA-Z]:[\\/]|\\)#', $cachePath);
+                $windowsAbsolute = (bool)preg_match('#^([a-zA-Z]:[\\\\/]|\\\\)#', $cachePath);
                 if (!$windowsAbsolute && (strpos($dir, '/') !== 0 || strpos(trim($dir, '/'), '/') === false)) {
                     $dir = rtrim($corePath, '/') . '/' . ltrim($dir, '/');
                 }

@@ -906,11 +906,12 @@ class pdoTools
                 && (empty($this->modx->resource) || !empty($this->modx->resource->cacheable))
             ) {
                 self::$warnedBangPrefix = true;
-                // LOG_LEVEL_ERROR on purpose: the default log_level=1
-                // filters out warnings, which would restore the silent
-                // no-op this warning exists to prevent.
+                // WARN, not ERROR: this fires on every request when a
+                // template uses {!element} calls (e.g. a header menu), and
+                // an ERROR line per page view floods the log. Admins who
+                // care can raise log_level to see it.
                 $safeCacheName = str_replace(array("\r", "\n"), ' ', $cache_name);
-                $this->modx->log(modX::LOG_LEVEL_ERROR, "[pdoTools] The '!' prefix in element call \"{$safeCacheName}\" does not defer execution to the uncacheable pass, so on cacheable resources the output is still page-cached. Use [[!...]] tags or a cacheable=0 resource for uncacheable output.");
+                $this->modx->log(modX::LOG_LEVEL_WARN, "[pdoTools] The '!' prefix in element call \"{$safeCacheName}\" does not defer execution to the uncacheable pass, so on cacheable resources the output is still page-cached. Use [[!...]] tags or a cacheable=0 resource for uncacheable output.");
             }
         } else {
             $cacheable = true;

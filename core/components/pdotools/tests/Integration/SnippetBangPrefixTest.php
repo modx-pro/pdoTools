@@ -4,6 +4,11 @@ namespace ModxPro\PdoTools\Tests\Integration;
 
 class SnippetBangPrefixTest extends ModxTestCase
 {
+    /**
+     * @var int
+     */
+    protected $previousLogLevel = 1;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -12,6 +17,17 @@ class SnippetBangPrefixTest extends ModxTestCase
         $flag = new \ReflectionProperty('pdotools', 'warnedBangPrefix');
         $flag->setAccessible(true);
         $flag->setValue(null, false);
+
+        // The bang-prefix notice is WARN level (not written to error.log
+        // at the default level); raise the threshold to observe it.
+        $this->previousLogLevel = $this->modx()->getLogLevel();
+        $this->modx()->setLogLevel(\xPDO::LOG_LEVEL_WARN);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->modx()->setLogLevel($this->previousLogLevel);
+        parent::tearDown();
     }
 
     /**
