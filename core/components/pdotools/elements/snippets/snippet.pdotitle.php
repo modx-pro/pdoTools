@@ -77,7 +77,7 @@ if ($searchQuery !== '' && $searchLength >= $minQuery && !empty($tplSearch)) {
     // stripTags removes tags but not quotes: escape for attribute contexts
     // in custom tplSearch templates (default «…» text context is unaffected
     // visually).
-    $searchValue = htmlspecialchars($modx->stripTags($searchQuery), ENT_QUOTES, $charset);
+    $searchValue = htmlspecialchars($modx->stripTags($searchQuery), ENT_QUOTES | ENT_SUBSTITUTE, $charset);
     $pagetitle .= ' ' . $pdoTools->getChunk($tplSearch, [
             $queryVarKey => $searchValue,
             'query' => $searchValue,
