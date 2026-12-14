@@ -41,18 +41,17 @@ if ($object->xpdo) {
                     $modx->log(modX::LOG_LEVEL_WARN, '[pdoTools] Refusing to clear Fenom compiled templates: pdotools_cache_path contains ".." segments (#511).');
                     break;
                 }
-                // Mirror FenomX::setCompileDir(): multi-segment absolute
-                // paths are used as-is, relative (and root-only) paths are
-                // anchored at MODX_CORE_PATH (#452, #511).
-                $cachePath = str_replace('\\', '/', $cachePath);
-                $isAbsolute = strpos($cachePath, '/') === 0
-                    && strpos(trim($cachePath, '/'), '/') !== false;
-                if ($isAbsolute) {
-                    $path = rtrim($cachePath, '/') . '/file';
-                } else {
-                    $path = rtrim($corePath, '/') . '/' . ltrim($cachePath, '/') . '/file';
+                // Mirror FenomX::setCompileDir() exactly: the predicate
+                // runs on cachePath . '/file' (the constructor appends it),
+                // Windows-absolute paths are used as-is, multi-segment
+                // absolute paths are used as-is, relative and root-only
+                // paths are anchored at MODX_CORE_PATH (#452, #511).
+                $dir = rtrim(str_replace('\\', '/', $cachePath), '/') . '/file';
+                $windowsAbsolute = (bool)preg_match('#^([a-zA-Z]:[\\/]|\\)#', $cachePath);
+                if (!$windowsAbsolute && (strpos($dir, '/') !== 0 || strpos(trim($dir, '/'), '/') === false)) {
+                    $dir = rtrim($corePath, '/') . '/' . ltrim($dir, '/');
                 }
-                $path = rtrim($path, '/');
+                $path = rtrim($dir, '/');
                 if (is_dir($path)) {
                     $deleted = 0;
                     $failed = 0;
