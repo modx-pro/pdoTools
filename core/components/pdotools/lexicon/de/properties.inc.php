@@ -24,7 +24,7 @@ $_lang['pdotools_prop_tvFiltersOrDelimiter'] = 'Die Zeichenkette, die in "&tvFil
 
 $_lang['pdotools_prop_last'] = 'Geben Sie den idx-Wert an, der die letzte Ressource repräsentiert (siehe Eigenschaften "idx" und "tplLast"). Standardmäßig ist dies die Anzahl der verarbeiteten Ressourcen + der erste idx-Wert - 1.';
 $_lang['pdotools_prop_neighbors_limit'] = 'Die Anzahl der benachbarten Dokumente zur Linken und Rechten. Die Standardeinstellung ist 1.';
-$_lang['pdotools_prop_limit'] = 'Begrenzt die Anzahl der zurückgegebenen Ressourcen. Geben Sie "0" ein, wenn die Anzahl nicht begrenzt werden soll.';
+$_lang['pdotools_prop_limit'] = 'Begrenzt die Anzahl der zurückgegebenen Ressourcen. Geben Sie "0" ein, wenn die Anzahl nicht begrenzt werden soll. Hinweis: Bei pdoNeighbors bedeutet 0 unbegrenzt, bei pdoCrumbs die Standardtiefe 10, bei pdoFetch unbegrenzt.';
 $_lang['pdotools_prop_offset'] = 'Gibt an, wie viele der bei der Suche gefundenen Ressourcen übersprungen werden sollen. Der Standardwert ist "0".';
 $_lang['pdotools_prop_outputSeparator'] = 'Eine optionale Zeichenkette, mittels derer die Ausgaben der einzelnen Template-Chunks voneinander getrennt werden.';
 $_lang['pdotools_prop_parents'] = 'Kommaseparierte Liste von IDs, die als Elternelemente (Ausgangspunkte für die Suche) dienen. Geben Sie "0" ein, um Elternelemente zu ignorieren, wenn Sie mittels der Eigenschaft "resources" einzelne Ressourcen angeben, die enthalten sein sollen. Wenn Sie einer ID eines Elternelements ein Minuszeichen voranstellen, so wird dieses samt aller Kindelemente von der Suche ausgeschlossen.';

@@ -24,7 +24,7 @@ $_lang['pdotools_prop_tvFiltersAndDelimiter'] = 'Разделитель для �
 $_lang['pdotools_prop_tvFiltersOrDelimiter'] = 'Разделитель для условий OR в параметре "&tvFilters". По умолчанию: "||".';
 
 $_lang['pdotools_prop_last'] = 'Номер последней итерации вывода результатов. По умолчанию он рассчитается автоматически, по формуле (total + first - 1).';
-$_lang['pdotools_prop_limit'] = 'Ограничение количества результатов выборки. Можно использовать "0".';
+$_lang['pdotools_prop_limit'] = 'Ограничение количества результатов выборки. Укажите "0" для неограниченного результата. Учтите: в pdoNeighbors 0 — без ограничения, в pdoCrumbs 0 — дефолтная глубина 10, в pdoFetch 0 — без ограничения.';
 $_lang['pdotools_prop_neighbors_limit'] = 'Количество соседних документов справа и слева. По умолчанию - 1.';
 $_lang['pdotools_prop_offset'] = 'Пропуск результатов от начала.';
 $_lang['pdotools_prop_outputSeparator'] = 'Необязательная строка для разделения результатов работы.';

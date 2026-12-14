@@ -9,7 +9,7 @@ if (!empty($returnIds)) {
 } elseif (!isset($return)) {
     $scriptProperties['return'] = $return = 'chunks';
 }
-$return = strtolower((string)$return);
+$return = strtolower(trim((string)$return));
 if (isset($scriptProperties['return'])) {
     $scriptProperties['return'] = $return;
 }

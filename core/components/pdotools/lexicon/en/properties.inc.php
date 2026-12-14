@@ -25,7 +25,7 @@ $_lang['pdotools_prop_tvFiltersOrDelimiter'] = 'The delimiter to use to separate
 
 $_lang['pdotools_prop_last'] = 'Define the idx which represents the last resource. Default is # of resources being summarized + first - 1.';
 $_lang['pdotools_prop_neighbors_limit'] = 'The number of neighboring documents on the right and left. The default is 1.';
-$_lang['pdotools_prop_limit'] = 'Limits the number of resources returned.  Use "0" for unlimited results.';
+$_lang['pdotools_prop_limit'] = 'Limits the number of resources returned. Use "0" for unlimited results. Note: pdoNeighbors treats 0 as unlimited, pdoCrumbs treats 0 as the default depth of 10, pdoFetch treats it as unlimited.';
 $_lang['pdotools_prop_offset'] = 'An offset of resources returned by the criteria to skip.';
 $_lang['pdotools_prop_outputSeparator'] = 'An optional string to separate each tpl instance.';
 $_lang['pdotools_prop_parents'] = 'Comma-delimited list of ids serving as parents. Use "0" to ignore parents when specifying resources to include. Prefix an id of parent with a dash to exclude it and its children from the result.';

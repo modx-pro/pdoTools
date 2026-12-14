@@ -150,7 +150,7 @@ if (!empty($cache)) {
 if (!isset($return)) {
     $return = 'chunks';
 }
-$return = strtolower((string)$return);
+$return = strtolower(trim((string)$return));
 if (empty($data)) {
     $now = time();
     $data = $urls = [];

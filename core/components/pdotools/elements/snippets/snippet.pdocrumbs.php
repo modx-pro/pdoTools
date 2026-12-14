@@ -175,7 +175,7 @@ if (!empty($rows) && is_array($rows)) {
             $row['menutitle'] = $row['pagetitle'];
         }
 
-        if (isset($return) && strtolower((string)$return) === 'data') {
+        if (isset($return) && strtolower(trim((string)$return)) === 'data') {
             $output[] = $row;
             continue;
         }
@@ -193,7 +193,7 @@ if (!empty($rows) && is_array($rows)) {
             : $pdoFetch->getChunk($tpl, $row, $fastMode);
     }
 }
-if (isset($return) && strtolower((string)$return) === 'data') {
+if (isset($return) && strtolower(trim((string)$return)) === 'data') {
     return $output;
 }
 

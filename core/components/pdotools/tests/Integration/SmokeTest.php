@@ -210,7 +210,9 @@ class SmokeTest extends ModxTestCase
 
     public function testPdoMenuParameterVariations()
     {
-        $base = array('parents' => $this->parentId, 'level' => 2);
+        // showHidden explicitly: the stored snippet default must not decide
+        // whether SmokeHidden (hidemenu=1) is listed here.
+        $base = array('parents' => $this->parentId, 'level' => 2, 'showHidden' => 1);
 
         $menu = (string)$this->runSnippet('pdoMenu', $base);
         $this->assertStringContainsString('SmokeAlpha', $menu);
@@ -278,6 +280,9 @@ class SmokeTest extends ModxTestCase
             'tpl' => '@INLINE [[+pagetitle]]',
             'outputSeparator' => ',',
             'setTotal' => 1,
+            // The stored pdoPage default is 'page.total'; ask for 'total'
+            // explicitly so the assertion does not depend on stored props.
+            'totalVar' => 'total',
         ));
         $this->assertSame('SmokeAlpha,SmokeBeta', $output);
         $this->assertSame('4', (string)$this->modx()->getPlaceholder('total'));
@@ -290,10 +295,15 @@ class SmokeTest extends ModxTestCase
         $users = (string)$this->runSnippet('pdoUsers', array('limit' => 5));
         $this->assertStringContainsString('admin', $users);
 
-        // pdoSitemap renders a urlset mentioning a child alias.
-        $sitemap = (string)$this->runSnippet('pdoSitemap', array());
+        // pdoSitemap renders a urlset for the children. forceXML=0: the
+        // default exits the process with the XML body. Assert by id: URL
+        // shape (alias vs ?id=) depends on friendly_urls settings.
+        $sitemap = (string)$this->runSnippet('pdoSitemap', array(
+            'parents' => $this->parentId,
+            'forceXML' => 0,
+        ));
         $this->assertStringContainsString('<urlset', $sitemap);
-        $this->assertStringContainsString('__test-smoke-smokealpha', $sitemap);
+        $this->assertStringContainsString('id=' . $this->childIds['SmokeAlpha'], $sitemap);
 
         // pdoCrumbs on the child resource shows its parent chain.
         $previousResource = $this->modx()->resource;
