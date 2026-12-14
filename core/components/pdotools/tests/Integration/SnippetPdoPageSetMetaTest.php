@@ -93,6 +93,48 @@ class SnippetPdoPageSetMetaTest extends ModxTestCase
         $this->assertDoesNotMatchRegularExpression('/<link[^>]*\/>/', $page1);
     }
 
+    /**
+     * Canonical URL must not duplicate the base segment when the uri
+     * already carries it and site_url contains it too (Babel-style web
+     * context, #529); a base_url that is not a substring of site_url must
+     * keep the URL absolute.
+     */
+    public function testCanonicalUrlDoesNotDuplicateBaseSegment()
+    {
+        $modx = $this->modx();
+        $previousSiteUrl = $modx->getOption('site_url', null, null, true);
+        $previousBaseUrl = $modx->getOption('base_url', null, null, true);
+        $pdoPage = new \pdoPage($modx);
+        try {
+            $modx->setOption('site_url', 'https://example.com/de/');
+            $modx->setOption('base_url', '/de/');
+            $this->assertSame(
+                'https://example.com/de/products/page/2',
+                $pdoPage->getCanonicalUrl('/de/products/page/2')
+            );
+            // Uri without the base segment: site_url is kept whole.
+            $this->assertSame(
+                'https://example.com/de/products',
+                $pdoPage->getCanonicalUrl('products')
+            );
+            // base_url not substring of site_url: still absolute.
+            $modx->setOption('site_url', 'https://example.com/');
+            $this->assertSame(
+                'https://example.com/de/products',
+                $pdoPage->getCanonicalUrl('/de/products')
+            );
+            // Homepage of the subdir context keeps its trailing slash.
+            $modx->setOption('site_url', 'https://example.com/de/');
+            $this->assertSame(
+                'https://example.com/de/',
+                $pdoPage->getCanonicalUrl('/de/')
+            );
+        } finally {
+            $modx->setOption('site_url', $previousSiteUrl);
+            $modx->setOption('base_url', $previousBaseUrl);
+        }
+    }
+
     public function testWithoutSetMetaNoLinkTagsAreRegistered()
     {
         $scripts = $this->runSetMeta(2, array('setMeta' => 0));
