@@ -260,19 +260,30 @@ class pdoPage
      */
     public function getCanonicalUrl($uri = '')
     {
-        $siteUrl = $this->modx->getOption('site_url');
-        $path = ltrim((string)$uri, '/');
+        $siteUrl = (string)$this->modx->getOption('site_url');
+        $uri = (string)$uri;
+        // An already absolute uri (scheme=http/https via getBaseUrl) is the
+        // canonical as-is; prepending site_url would corrupt it (#529 review).
+        if (preg_match('#^[a-z][a-z0-9+.\-]*://#i', $uri) || strpos($uri, '//') === 0) {
+            return $uri;
+        }
+        $path = ltrim($uri, '/');
         $base = trim((string)$this->modx->getOption('base_url'), ' /');
         // The uri already carries the base segment (scheme=abs) and the
-        // site_url contains it too (Babel-style web context included):
-        // keep the segment once, on the uri side (#318, #529). When the uri
-        // does not start with the base, the site_url is left untouched, so
-        // a base_url that is not a substring of site_url cannot break the
-        // absolute URL either.
-        if ($base !== '' && ($path === $base || strpos($path, $base . '/') === 0)) {
-            $pos = strpos($siteUrl, '/' . $base . '/');
-            if ($pos !== false) {
-                $siteUrl = substr($siteUrl, 0, $pos + 1);
+        // site_url ends with it too (Babel-style web context included):
+        // keep the segment once, on the uri side (#318, #529). The strip is
+        // anchored at the end of site_url, so a same-named segment earlier
+        // in the path is never cut. When the uri does not start with the
+        // base, the site_url is left untouched, so a base_url that is not
+        // part of site_url cannot break the absolute URL either.
+        if ($base !== ''
+            && ($path === $base
+                || strpos($path, $base . '/') === 0
+                || strpos($path, $base . '?') === 0
+                || strpos($path, $base . '#') === 0)
+        ) {
+            if (substr($siteUrl, -strlen($base) - 2) === '/' . $base . '/') {
+                $siteUrl = substr($siteUrl, 0, -strlen($base) - 1);
             } elseif (substr($siteUrl, -strlen($base) - 1) === '/' . $base) {
                 $siteUrl = substr($siteUrl, 0, -strlen($base));
             }

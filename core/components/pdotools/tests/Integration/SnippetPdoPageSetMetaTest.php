@@ -129,6 +129,27 @@ class SnippetPdoPageSetMetaTest extends ModxTestCase
                 'https://example.com/de/',
                 $pdoPage->getCanonicalUrl('/de/')
             );
+            $this->assertSame(
+                'https://example.com/de/',
+                $pdoPage->getCanonicalUrl('/de')
+            );
+            // site_url without a trailing slash: suffix strip still applies.
+            $modx->setOption('site_url', 'https://example.com/de');
+            $this->assertSame(
+                'https://example.com/de/products',
+                $pdoPage->getCanonicalUrl('/de/products')
+            );
+            // An already absolute uri (scheme=http/https) passes through.
+            $this->assertSame(
+                'https://example.com/de/products?page=2',
+                $pdoPage->getCanonicalUrl('https://example.com/de/products?page=2')
+            );
+            // Query boundary counts as carrying the base segment.
+            $modx->setOption('site_url', 'https://example.com/de/');
+            $this->assertSame(
+                'https://example.com/de?x=1',
+                $pdoPage->getCanonicalUrl('/de?x=1')
+            );
         } finally {
             $modx->setOption('site_url', $previousSiteUrl);
             $modx->setOption('base_url', $previousBaseUrl);
