@@ -123,6 +123,27 @@ class SnippetPdoResourcesTest extends ModxTestCase
     }
 
     /**
+     * A boolean-false field must render empty, not leave the raw tag, when
+     * processElementTags runs without removeUnprocessed (#527).
+     */
+    public function testFastFieldBooleanFalseWithoutRemoveUnprocessed()
+    {
+        $doc = $this->createDocument(array(
+            'pagetitle' => '__test527_doc',
+            'alias' => '__test527-doc',
+            'parent' => 0,
+            'published' => 0,
+        ));
+        $this->refreshModx();
+
+        $parser = new \pdoParser($this->modx());
+        $content = '<[[#' . (int)$doc->get('id') . '.published]]>';
+        $parser->processElementTags('', $content, false, false, '[[', ']]', array(), 3);
+
+        $this->assertSame('<>', $content);
+    }
+
+    /**
      * &return is matched case-insensitively (#414): DATA must behave
      * exactly like data in the snippet gate, not fall back to chunks.
      */

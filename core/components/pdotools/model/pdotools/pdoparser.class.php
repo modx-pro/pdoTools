@@ -178,7 +178,11 @@ class pdoParser extends modParser
                                             }
                                         }
                                     } else {
-                                        $output = $field;
+                                        // Scalars (incl. boolean false) must
+                                        // become strings: modParser treats a
+                                        // false return as "tag not processed"
+                                        // and would leave the raw tag (#527).
+                                        $output = is_scalar($field) ? (string)$field : $field;
                                     }
                                 } // Template variable
                                 elseif ($field === null) {
