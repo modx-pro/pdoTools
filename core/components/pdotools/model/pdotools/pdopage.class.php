@@ -261,11 +261,27 @@ class pdoPage
     public function getCanonicalUrl($uri = '')
     {
         $siteUrl = $this->modx->getOption('site_url');
-        if ($this->modx->context->key !== 'web' && !empty(trim($this->modx->getOption('base_url'), ' /'))) {
-            $siteUrl = strstr($siteUrl, $this->modx->getOption('base_url'), true) . '/';
+        $path = ltrim((string)$uri, '/');
+        $base = trim((string)$this->modx->getOption('base_url'), ' /');
+        // The uri already carries the base segment (scheme=abs) and the
+        // site_url contains it too (Babel-style web context included):
+        // keep the segment once, on the uri side (#318, #529). When the uri
+        // does not start with the base, the site_url is left untouched, so
+        // a base_url that is not a substring of site_url cannot break the
+        // absolute URL either.
+        if ($base !== '' && ($path === $base || strpos($path, $base . '/') === 0)) {
+            $pos = strpos($siteUrl, '/' . $base . '/');
+            if ($pos !== false) {
+                $siteUrl = substr($siteUrl, 0, $pos + 1);
+            } elseif (substr($siteUrl, -strlen($base) - 1) === '/' . $base) {
+                $siteUrl = substr($siteUrl, 0, -strlen($base));
+            }
+            if ($path === $base) {
+                $path .= '/';
+            }
         }
 
-        return $siteUrl . ltrim($uri, '/');
+        return $siteUrl . $path;
     }
 
 
