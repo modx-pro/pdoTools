@@ -659,6 +659,7 @@ class FenomX extends Fenom
 
                 if ($name === false || $name === '' || $name[0] === '/'
                     || preg_match('#\\\\#', $name) || preg_match('#(^|/)\.\.(/|$)#', $name)
+                    || preg_match('/[\x00-\x1F\x7F]/', $name)
                 ) {
                     throw new \RuntimeException("Invalid cache name");
                 }

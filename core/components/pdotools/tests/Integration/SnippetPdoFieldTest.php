@@ -183,11 +183,12 @@ class SnippetPdoFieldTest extends ModxTestCase
     }
 
     /**
-     * With the default (empty) prepareTVs, included TVs are still
-     * prepared (#513). Checked on the data, not on the showLog output:
-     * the log is only appended for a manager session (#526).
+     * With the default (empty) prepareTVs, included TVs still reach data
+     * (#513). Checked on the data, not on the showLog output: the log is
+     * only appended for a manager session (#526). That the prepare pass
+     * itself runs is covered by testDefaultPrepareTVsHitsPrepareListInPrepareRows.
      */
-    public function testDefaultPrepareTVsPreparesIncludedTVs()
+    public function testDefaultPrepareTVsValuePresentInData()
     {
         $rows = $this->runSnippet('pdoResources', array(
             'parents' => 0,

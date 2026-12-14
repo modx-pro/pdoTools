@@ -59,6 +59,7 @@ if ($isResource && $id && ($top || $topLevel || !empty($ultimate))) {
         if ($topLevel) {
             $pids = $modx->getChildIds(0, $topLevel, ['context' => $context]);
             $pid = $id;
+            $visited = array($pid => true);
             while (true) {
                 $tmp = $modx->getParentIds($pid, 1, ['context' => $context]);
                 if (!$pid = current($tmp)) {
@@ -67,14 +68,24 @@ if ($isResource && $id && ($top || $topLevel || !empty($ultimate))) {
                     $id = $pid;
                     break;
                 }
+                // A parent cycle must not spin forever.
+                if (isset($visited[$pid])) {
+                    break;
+                }
+                $visited[$pid] = true;
             }
         } elseif ($top) {
             $pid = $id;
+            $visited = array($pid => true);
             for ($i = 1; $i <= $top; $i++) {
                 $tmp = $modx->getParentIds($pid, 1, ['context' => $context]);
                 if (!$pid = current($tmp)) {
                     break;
                 }
+                if (isset($visited[$pid])) {
+                    break;
+                }
+                $visited[$pid] = true;
                 $id = $pid;
             }
         }
@@ -93,22 +104,30 @@ if ($isResource && $id && ($top || $topLevel || !empty($ultimate))) {
         if (!$topIsAncestorId && empty($topLevel)) {
             $pid = $id;
             $steps = $top > 0 ? $top : PHP_INT_MAX;
+            $visited = array($pid => true);
             for ($i = 1; $i <= $steps; $i++) {
                 $tmp = $modx->getParentIds($pid, 1, ['context' => $context]);
                 if (!$pid = current($tmp)) {
                     break;
                 }
+                // A parent cycle must not spin forever.
+                if (isset($visited[$pid])) {
+                    break;
+                }
+                $visited[$pid] = true;
                 $id = $pid;
             }
         } else {
             $pid = $id;
             $pids = $modx->getParentIds($id, 10, ['context' => $context]);
             if (!$topLevel || count($pids) >= $topLevel) {
+                $visited = array($pid => true);
                 while ($parentIds = $modx->getParentIds($id, 1, ['context' => $context])) {
                     $pid = array_pop($parentIds);
-                    if ($pid == $top) {
+                    if ($pid == $top || isset($visited[$pid])) {
                         break;
                     }
+                    $visited[$pid] = true;
                     $id = $pid;
                     $parentIds = $modx->getParentIds($id, 10, ['context' => $context]);
                     if ($topLevel && count($parentIds) < $topLevel) {
