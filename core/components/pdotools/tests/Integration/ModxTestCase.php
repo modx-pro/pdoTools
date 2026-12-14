@@ -103,6 +103,59 @@ abstract class ModxTestCase extends TestCase
      */
     protected function createObject($class, array $fields)
     {
+        // A leftover object from an aborted run owns the same natural key
+        // (TV name, alias, …) and would make save() fail with a duplicate
+        // entry on the next run: reuse it instead of creating a second one.
+        // Composite-PK objects are looked up by the full field set instead.
+        $lookup = array();
+        $isResource = $class === 'modResource' || is_a($class, 'modResource', true);
+        foreach (array('name', 'username', 'alias') as $naturalKey) {
+            if (isset($fields[$naturalKey]) && is_string($fields[$naturalKey]) && $fields[$naturalKey] !== '') {
+                $lookup = array($naturalKey => $fields[$naturalKey]);
+                if ($isResource) {
+                    $lookup['parent'] = isset($fields['parent']) ? $fields['parent'] : 0;
+                }
+                break;
+            }
+            // TV values are unique per (tmplvarid, contentid) pair.
+            if (!$lookup && $class === 'modTemplateVarResource'
+                && isset($fields['tmplvarid'], $fields['contentid'])
+            ) {
+                $lookup = array('tmplvarid' => $fields['tmplvarid'], 'contentid' => $fields['contentid']);
+            }
+        }
+        if (!$lookup) {
+            $pk = self::$modx->getPK($class);
+            if (is_array($pk)) {
+                $withAllPk = true;
+                foreach ($pk as $pkField) {
+                    if (!array_key_exists($pkField, $fields)) {
+                        $withAllPk = false;
+                        break;
+                    }
+                }
+                if ($withAllPk) {
+                    $lookup = array_intersect_key($fields, array_flip($pk));
+                }
+            }
+        }
+        if ($lookup) {
+            $object = self::$modx->getObject($class, $lookup);
+            if ($object) {
+                if ($isResourceClass = ($class === 'modResource' || is_a($class, 'modResource', true))) {
+                    // Resources carry a whole tree: remove leftovers (with
+                    // descendants) so exact-tree assertions stay deterministic
+                    // across repeated runs on a dirty database.
+                    $this->deleteObjectTree($object);
+                } else {
+                    $object->fromArray($fields, '', true, true);
+                    $this->assertTrue($object->save(), 'Failed to save reused test object of class ' . $class);
+                    $this->created[] = array($class, $object->get($object->getPK()));
+
+                    return $object;
+                }
+            }
+        }
         $object = self::$modx->newObject($class);
         $object->fromArray($fields, '', true, true);
         $this->assertTrue($object->save(), 'Failed to save test object of class ' . $class);
@@ -118,6 +171,22 @@ abstract class ModxTestCase extends TestCase
         $this->created[] = array($class, $pkValue);
 
         return $object;
+    }
+
+    /**
+     * Deletes a resource and all of its descendants (MODX does not cascade).
+     *
+     * @param \modResource $object
+     */
+    protected function deleteObjectTree($object)
+    {
+        foreach ((array)self::$modx->getChildIds((int)$object->get('id'), 1000) as $childId) {
+            $child = self::$modx->getObject('modResource', (int)$childId);
+            if ($child) {
+                $child->remove();
+            }
+        }
+        $object->remove();
     }
 
     /**

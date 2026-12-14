@@ -22,6 +22,8 @@ class pdoFetch extends pdoTools
     protected $modUserTableName;
     /** @var boolean $warnedSetTotal Whether the total-count failure was already logged in this process */
     private static $warnedSetTotal = false;
+    /** @var boolean $warnedSortFallback Whether an unusable sort field was already logged in this process */
+    private static $warnedSortFallback = false;
 
 
     /**
@@ -1488,6 +1490,12 @@ class pdoFetch extends pdoTools
                 $decodedSorts = json_decode($tmp, true);
                 // Invalid JSON falls back to the plain field interpretation
                 // instead of leaving $tmp null for the code below.
+                if (!is_array($decodedSorts) && json_last_error() !== JSON_ERROR_NONE) {
+                    if (!self::$warnedSortFallback) {
+                        self::$warnedSortFallback = true;
+                        $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] &sortby is not valid JSON and was used as a plain field name.');
+                    }
+                }
                 $tmp = is_array($decodedSorts) ? $decodedSorts : array($tmp => $this->config['sortdir']);
             } else {
                 $tmp = array($tmp => $this->config['sortdir']);
@@ -1709,6 +1717,10 @@ class pdoFetch extends pdoTools
                                 : strtolower($fieldClass) === strtolower($this->config['class']);
                             if ($isMainClassField) {
                                 $this->addTime('Sort field <b>' . $part . '</b> not found in class <b>' . $this->config['class'] . '</b>, sorted by <b>' . $this->pk . '</b> instead');
+                                if (!self::$warnedSortFallback) {
+                                    self::$warnedSortFallback = true;
+                                    $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] Sort field "' . $part . '" was not found in class "' . $this->config['class'] . '" and was replaced by the primary key. Check the &sortby value (malformed JSON entries are dropped).');
+                                }
                                 $part = $fallbackSortby;
                             }
                         }
@@ -2267,6 +2279,12 @@ class pdoFetch extends pdoTools
                     $name = $parts[0];
                     $value = implode($operator, array_slice($parts, 1));
                 }
+                if ($foundOperator && $name !== '' && !preg_match('/^[\w-]+$/', $name) && preg_match('/\w/', $name)) {
+                    // An operator with a malformed TV name is a wrong filter,
+                    // not a bare value: fail loudly instead of matching any TV.
+                    $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] &tvFilters has a malformed TV name in "' . $filter . '"; the condition was skipped. Use the bare value form without an operator to search any TV.');
+                    continue;
+                }
                 if (!$foundOperator || !preg_match('/^[\w-]+$/', $name)) {
                     // Bare value: search it in any TV (see pdotools_prop_tvFilters).
                     if ($tvTable === null) {
@@ -2275,8 +2293,18 @@ class pdoFetch extends pdoTools
                     if ($tvTable === '') {
                         continue;
                     }
-                    $quoted = is_numeric($filter) ? $filter : $this->modx->quote($filter);
-                    $condition[] = "EXISTS (SELECT 1 FROM {$tvTable} `tvf` WHERE `tvf`.`contentid` = `{$targetAlias}`.`id` AND `tvf`.`value` LIKE {$quoted})";
+                    // Escape LIKE wildcards in the bare value so "%" / "_"
+                    // cannot act as jokers; a trailing "%" keeps its
+                    // documented prefix-search meaning.
+                    $pattern = $filter;
+                    if (substr($pattern, -1) === '%') {
+                        $pattern = substr($pattern, 0, -1) . "\x01";
+                    }
+                    $pattern = str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), $pattern);
+                    $pattern = str_replace("\x01", '%', $pattern);
+                    // Numeric bare values stay unquoted, as before.
+                    $pattern = is_numeric($filter) ? $filter : $this->modx->quote($pattern);
+                    $condition[] = "EXISTS (SELECT 1 FROM {$tvTable} `tvf` WHERE `tvf`.`contentid` = `{$targetAlias}`.`id` AND `tvf`.`value` LIKE {$pattern})";
                     continue;
                 }
                 if (!in_array($name, $includeTVs)) {
@@ -2322,7 +2350,9 @@ class pdoFetch extends pdoTools
         }
 
         $time = microtime(true);
-        $tvs = implode('|', array_keys($this->config['tvsJoin']));
+        $tvs = implode('|', array_map(static function ($tv) {
+            return preg_quote($tv, '/');
+        }, array_keys($this->config['tvsJoin'])));
         $tvPattern = '/`?\b(' . $tvs . ')\b`?/i';
 
         $sorts = array();

@@ -93,7 +93,8 @@ class pdoTools
         ), $config);
 
         if (isset($this->config['return']) && is_string($this->config['return'])) {
-            $this->config['return'] = strtolower($this->config['return']);
+            // Trim too: " data " must be the data mode in every gate.
+            $this->config['return'] = strtolower(trim($this->config['return']));
         }
 
         if ($clean_timings) {
@@ -992,6 +993,10 @@ class pdoTools
                 }
                 $path .= preg_replace(["/\.*[\/|\\\\]/i", "/[\/|\\\\]+/i"], ['/', '/'], ltrim($content, '/'));
                 $rel_path = str_replace(array(MODX_BASE_PATH, MODX_CORE_PATH), '', $path);
+                if ($rel_path === $path) {
+                    // Outside the MODX tree: keep the server path out of logs.
+                    $rel_path = basename($path);
+                }
                 if (!file_exists($path)) {
                     $message = 'Could not find the element file "' . $rel_path . '".';
                     $this->modx->log(modX::LOG_LEVEL_ERROR, $message);
@@ -1577,6 +1582,8 @@ class pdoTools
      */
     public function formatDate($format, $time)
     {
+        // A null format would make strpos() a deprecation on PHP 8.1+.
+        $format = (string)$format;
         $time = (int)$time;
         if (strpos($format, '%') === false) {
             return date($format, $time);

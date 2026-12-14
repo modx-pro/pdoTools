@@ -83,6 +83,8 @@ class SnippetPdoUsersGroupsTest extends ModxTestCase
     {
         return (string)$this->runSnippet('pdoUsers', array_merge(array(
             'tpl' => '@INLINE [[+username]];',
+            // Accumulated stand fixtures can exceed the default page of 10.
+            'limit' => 1000,
         ), $properties));
     }
 
