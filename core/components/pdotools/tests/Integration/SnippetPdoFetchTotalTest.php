@@ -179,6 +179,109 @@ class SnippetPdoFetchTotalTest extends ModxTestCase
         $this->assertSame('0', (string)$modx->getPlaceholder('testTotal517fail'));
     }
 
+    /**
+     * A result that fits into the requested page needs no second COUNT (#518).
+     */
+    public function testSetTotalSkipsCountWhenPageIsNotFull()
+    {
+        $modx = $this->modx();
+        $fetch = new \pdoFetch($modx, array(
+            'class' => 'modResource',
+            'parents' => $this->parentId,
+            'limit' => 100,
+            'setTotal' => true,
+            'totalVar' => 'testTotal518',
+            'return' => 'data',
+        ));
+        $fetch->run();
+
+        $this->assertSame('5', (string)$modx->getPlaceholder('testTotal518'));
+        $this->assertStringContainsString('from the fetched page', $fetch->getTime());
+    }
+
+    /**
+     * A full page still runs the COUNT, because more rows may follow (#518).
+     */
+    public function testSetTotalRunsCountWhenPageIsFull()
+    {
+        $modx = $this->modx();
+        $fetch = new \pdoFetch($modx, array(
+            'class' => 'modResource',
+            'parents' => $this->parentId,
+            'limit' => 2,
+            'setTotal' => true,
+            'totalVar' => 'testTotal518full',
+            'return' => 'data',
+        ));
+        $fetch->run();
+
+        $this->assertSame('5', (string)$modx->getPlaceholder('testTotal518full'));
+        $this->assertStringNotContainsString('from the fetched page', $fetch->getTime());
+    }
+
+    /**
+     * An empty page past the end must not report offset as the total (#518).
+     */
+    public function testSetTotalWithOffsetBeyondLastPage()
+    {
+        $modx = $this->modx();
+        $fetch = new \pdoFetch($modx, array(
+            'class' => 'modResource',
+            'parents' => $this->parentId,
+            'limit' => 2,
+            'offset' => 10,
+            'setTotal' => true,
+            'totalVar' => 'testTotal518offset',
+            'return' => 'data',
+        ));
+        $fetch->run();
+
+        $this->assertSame('5', (string)$modx->getPlaceholder('testTotal518offset'));
+    }
+
+    /**
+     * An empty first page still takes the cheap path and reports 0.
+     */
+    public function testSetTotalEmptyFirstPage()
+    {
+        $modx = $this->modx();
+        $fetch = new \pdoFetch($modx, array(
+            'class' => 'modResource',
+            'parents' => $this->parentId,
+            'where' => array('pagetitle' => '__test518_missing'),
+            'limit' => 100,
+            'setTotal' => true,
+            'totalVar' => 'testTotal518empty',
+            'return' => 'data',
+        ));
+        $fetch->run();
+
+        $this->assertSame('0', (string)$modx->getPlaceholder('testTotal518empty'));
+        $this->assertStringContainsString('from the fetched page', $fetch->getTime());
+    }
+
+    /**
+     * GROUP BY on a partial page counts groups from the fetched page.
+     */
+    public function testSetTotalGroupsFromFetchedPage()
+    {
+        $modx = $this->modx();
+        $fetch = new \pdoFetch($modx, array(
+            'class' => 'modResource',
+            'parents' => $this->parentId,
+            'groupby' => 'template',
+            'select' => 'template,COUNT(*) as cnt',
+            'limit' => 100,
+            'setTotal' => true,
+            'totalVar' => 'testTotal518group',
+            'return' => 'data',
+        ));
+        $fetch->run();
+
+        $this->assertSame('2', (string)$modx->getPlaceholder('testTotal518group'));
+        $this->assertStringContainsString('from the fetched page', $fetch->getTime());
+    }
+
     public function testSqlReturnContainsNoCalcFoundRows()
     {
         $sql = $this->resources(array(

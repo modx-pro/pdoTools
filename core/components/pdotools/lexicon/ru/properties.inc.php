@@ -189,7 +189,7 @@ $_lang['pdotools_prop_tplDay'] = 'Шаблон для оформления дн�
 $_lang['pdotools_prop_dateField'] = 'Поле ресурса для получения даты документа: createdon, publishedon или editedon.';
 $_lang['pdotools_prop_dateFormat'] = 'Формат даты в стиле strftime() (например, %H:%M или %d.%m.%Y)';
 
-$_lang['pdotools_prop_setTotal'] = 'Записать общее количество в плейсхолдер, указанный в "&totalVar". В pdoResources/pdoArchive оставьте пустым для автоматического включения, 0 — для отключения.';
+$_lang['pdotools_prop_setTotal'] = 'Записать общее количество в плейсхолдер, указанный в "&totalVar". В pdoResources/pdoArchive оставьте пустым для автоматического включения, 0 — для отключения. Дополнительный запрос подсчёта не выполняется, если результат помещается на запрошенную страницу; для заполненной страницы он всё ещё выполняется.';
 $_lang['pdotools_prop_disableMS2'] = 'Отключить разбор категорий miniShop2 в этом вызове.';
 $_lang['pdotools_prop_return'] = 'Режим возврата: chunks, data, json, serialize, ids или sql.';
 $_lang['pdotools_prop_disableModernPagination'] = 'Отключить современную пагинацию.';

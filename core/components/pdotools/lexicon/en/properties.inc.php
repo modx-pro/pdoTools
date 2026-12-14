@@ -191,7 +191,7 @@ $_lang['pdotools_prop_tplDay'] = 'Template for the day';
 $_lang['pdotools_prop_dateField'] = 'The field of resource for obtaining document date: createdon, publishedon, or editedon.';
 $_lang['pdotools_prop_dateFormat'] = 'The date format in strftime() style (e.g. %H:%M or %d.%m.%Y)';
 
-$_lang['pdotools_prop_setTotal'] = 'Set the total count into the placeholder specified by "&totalVar". In pdoResources/pdoArchive leave empty to enable automatically, set 0 to disable.';
+$_lang['pdotools_prop_setTotal'] = 'Set the total count into the placeholder specified by "&totalVar". In pdoResources/pdoArchive leave empty to enable automatically, set 0 to disable. The extra count query is skipped when the result fits into the requested page; a full page still runs it.';
 $_lang['pdotools_prop_disableMS2'] = 'Disable parsing of miniShop2 categories in this call.';
 $_lang['pdotools_prop_return'] = 'Return mode: chunks, data, json, serialize, ids or sql.';
 $_lang['pdotools_prop_disableModernPagination'] = 'Disable the modern pagination rendering.';
