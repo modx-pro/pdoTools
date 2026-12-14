@@ -13,6 +13,14 @@ if (!isset($pageVarKey)) {
 if (!isset($queryVarKey)) {
     $queryVarKey = 'query';
 }
+// Non-string key properties (array passed as a snippet property) would
+// raise "Array to string conversion" at $_GET[$key] lookups; fall back.
+if (!is_string($pageVarKey) || $pageVarKey === '') {
+    $pageVarKey = 'page';
+}
+if (!is_string($queryVarKey) || $queryVarKey === '') {
+    $queryVarKey = 'query';
+}
 if (empty($tplPages)) {
     $tplPages = '@INLINE [[%pdopage_page]] [[+page]] [[%pdopage_from]] [[+pageCount]]';
 }
@@ -66,7 +74,10 @@ $searchLength = function_exists('mb_strlen')
     ? mb_strlen($searchQuery, $charset)
     : strlen($searchQuery);
 if ($searchQuery !== '' && $searchLength >= $minQuery && !empty($tplSearch)) {
-    $searchValue = $modx->stripTags($searchQuery);
+    // stripTags removes tags but not quotes: escape for attribute contexts
+    // in custom tplSearch templates (default «…» text context is unaffected
+    // visually).
+    $searchValue = htmlspecialchars($modx->stripTags($searchQuery), ENT_QUOTES, $charset);
     $pagetitle .= ' ' . $pdoTools->getChunk($tplSearch, [
             $queryVarKey => $searchValue,
             'query' => $searchValue,
