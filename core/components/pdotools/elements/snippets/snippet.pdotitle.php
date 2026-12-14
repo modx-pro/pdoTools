@@ -56,7 +56,11 @@ if (empty($pagetitle)) {
 }
 
 // Add search request if exists
-$searchQuery = !empty($_GET[$queryVarKey]) ? $_GET[$queryVarKey] : '';
+// Array parameters (?query[]=x) would TypeError in mb_strlen/stripTags on
+// PHP 8; only scalar values are a search request (#520).
+$searchQuery = !empty($_GET[$queryVarKey]) && is_scalar($_GET[$queryVarKey])
+    ? (string)$_GET[$queryVarKey]
+    : '';
 $charset = $modx->getOption('modx_charset', null, 'UTF-8') ?: 'UTF-8';
 $searchLength = function_exists('mb_strlen')
     ? mb_strlen($searchQuery, $charset)
@@ -73,7 +77,7 @@ if ($searchQuery !== '' && $searchLength >= $minQuery && !empty($tplSearch)) {
 $title[] = $pagetitle;
 
 // Add pagination if exists
-if (!empty($_GET[$pageVarKey]) && !empty($tplPages)) {
+if (!empty($_GET[$pageVarKey]) && is_scalar($_GET[$pageVarKey]) && !empty($tplPages)) {
     $totalPlaceholder = !empty($totalVar) ? $totalVar : 'total';
     $total = max(0, !empty($total) ? (int)$total : (int)$modx->getPlaceholder($totalPlaceholder, 0));
     $limit = max(0, !empty($limit) ? (int)$limit : 3);

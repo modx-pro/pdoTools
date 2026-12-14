@@ -93,6 +93,45 @@ class SnippetPdoTitleTest extends ModxTestCase
         $this->assertStringContainsString('«customquery»', $output);
     }
 
+    /**
+     * Array query parameters must be ignored, not passed to mb_strlen (#520).
+     */
+    public function testArrayQueryParameterIsIgnored()
+    {
+        $_GET['query'] = array('abcde');
+        try {
+            $output = (string)$this->runSnippet('pdoTitle', array(
+                'id' => $this->resourceId,
+                'cache' => 0,
+            ));
+        } finally {
+            unset($_GET['query']);
+        }
+
+        $this->assertIsString($output);
+        $this->assertStringNotContainsString('«abcde»', $output);
+    }
+
+    /**
+     * Array page parameters must be ignored, not cast into the pagination chunk.
+     */
+    public function testArrayPageParameterIsIgnored()
+    {
+        $_GET['page'] = array('2');
+        try {
+            $output = (string)$this->runSnippet('pdoTitle', array(
+                'id' => $this->resourceId,
+                'tplPages' => '@INLINE PAGESEG[[+page]]',
+                'cache' => 0,
+            ));
+        } finally {
+            unset($_GET['page']);
+        }
+
+        $this->assertIsString($output);
+        $this->assertStringNotContainsString('PAGESEG', $output);
+    }
+
     public function testPageCountFromPlaceholderTotal()
     {
         $_GET['page'] = 2;
