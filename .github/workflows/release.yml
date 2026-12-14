@@ -145,6 +145,29 @@ jobs:
           print('package ready:', zpath)
           PY
 
+      - name: Verify security patch in transport package
+        run: |
+          python3 - <<'PY'
+          import glob, sys, zipfile
+          zpath = glob.glob('_packages/pdotools-*.transport.zip')[0]
+          checks = {
+              'src/Fenom/Template.php': [b'function commentSafe', b'self::commentSafe'],
+              'src/Fenom/Provider.php': [b'function _isInside', b'$this->_isInside($path)'],
+          }
+          with zipfile.ZipFile(zpath) as zf:
+              for suffix, needles in checks.items():
+                  names = [n for n in zf.namelist() if n.endswith(suffix)]
+                  if not names:
+                      print(f'ERROR: {suffix} not found in transport zip', file=sys.stderr)
+                      sys.exit(1)
+                  data = zf.read(names[0])
+                  for needle in needles:
+                      if needle not in data:
+                          print(f'ERROR: {needle!r} missing in {names[0]}', file=sys.stderr)
+                          sys.exit(1)
+                  print(f'OK: {names[0]} carries the security backport')
+          PY
+
       - name: Prepare release notes
         env:
           TAG_NAME: ${{ github.ref_name }}
