@@ -636,12 +636,14 @@ class FenomX extends Fenom
         };
 
         // {cache 'name' lifetime=60}...{/cache} — memoize the block
-        // output in the MODX cache under a global 'fenomcache/'-prefixed
-        // key (names are static string literals; '/', '..' segments and
-        // backslashes are rejected, internal '/' is allowed). A cache
+        // output in the MODX cache under 'fenomcache/<context>/<name>',
+        // so the same block name cannot serve another context (#519).
+        // Names are static string literals; '/', '..' segments and
+        // backslashes are rejected, internal '/' is allowed. A cache
         // miss is checked strictly (=== false || === null), so empty
         // and '0' contents are cached correctly too. `lifetime` is in
         // seconds (0 = no expiry) and may be given positionally.
+        // get()/set() are fail-open: a broken cache must not break the page.
         $this->_actions['cache'] = [
             'type'  => self::BLOCK_COMPILER,
             'open'  => static function ($tokens, $scope) {
@@ -661,14 +663,24 @@ class FenomX extends Fenom
                     throw new \RuntimeException("Invalid cache name");
                 }
 
-                // Emit the validated key as a PHP literal instead of the
+                // Emit the validated name as a PHP literal instead of the
                 // raw template token, so escape sequences in the token
                 // cannot smuggle separators into the runtime key.
-                $scope['name'] = var_export('fenomcache/' . $name, true);
+                $scope['name'] = $scope->tpl->tmpVar();
                 $scope['params'] = $params;
                 $scope['var'] = $scope->tpl->tmpVar();
+                $scope['context'] = $scope->tpl->tmpVar();
+                $nameLiteral = var_export('/' . $name, true);
 
-                return "{$scope['var']} = \$var[\"_modx\"]->cacheManager->get({$scope['name']});\n"
+                // The context key is hashed: it comes from the DB and may
+                // contain path separators, which must not shape the cache path.
+                return "{$scope['context']} = md5((string)\$var[\"_modx\"]->context_key);\n"
+                    . "{$scope['name']} = 'fenomcache/' . {$scope['context']} . {$nameLiteral};\n"
+                    . "{$scope['var']} = null;\n"
+                    . "try {\n"
+                    . "{$scope['var']} = \$var[\"_modx\"]->cacheManager->get({$scope['name']});\n"
+                    . "} catch (\\Throwable \$e) {\n"
+                    . "}\n"
                     . "if ({$scope['var']} === false || {$scope['var']} === null) {\n"
                     . "ob_start();\n"
                     . "try {\n";
