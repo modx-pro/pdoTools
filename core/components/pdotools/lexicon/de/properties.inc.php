@@ -190,7 +190,7 @@ $_lang['pdotools_prop_tplDay'] = 'Template für den Tag';
 $_lang['pdotools_prop_dateField'] = 'Das Feld der Ressource, aus dem das Dokument-Datum ausgelesen werden soll: createdon, publishedon oder editedon.';
 $_lang['pdotools_prop_dateFormat'] = 'Datumsformat im strftime()-Stil (z. B. %H:%M oder %d.%m.%Y)';
 
-$_lang['pdotools_prop_setTotal'] = 'Gesamtanzahl in den durch "&totalVar" angegebenen Platzhalter schreiben. In pdoResources/pdoArchive leer lassen, um automatisch zu aktivieren, 0 zum Deaktivieren.';
+$_lang['pdotools_prop_setTotal'] = 'Gesamtanzahl in den durch "&totalVar" angegebenen Platzhalter schreiben. In pdoResources/pdoArchive leer lassen, um automatisch zu aktivieren, 0 zum Deaktivieren. Die zusätzliche Zählabfrage entfällt, wenn das Ergebnis auf die angeforderte Seite passt; für eine volle Seite wird sie weiterhin ausgeführt.';
 $_lang['pdotools_prop_disableMS2'] = 'Die Verarbeitung von miniShop2-Kategorien in diesem Aufruf deaktivieren.';
 $_lang['pdotools_prop_return'] = 'Rückgabemodus: chunks, data, json, serialize, ids oder sql.';
 $_lang['pdotools_prop_disableModernPagination'] = 'Die moderne Paginierung deaktivieren.';

@@ -106,9 +106,9 @@ class pdoFetch extends pdoTools
                 $this->modx->queryTime += microtime(true) - $tstart;
                 $this->modx->executedQueries++;
                 $this->addTime('SQL executed', microtime(true) - $tstart);
-                $this->setTotal();
 
                 $rows = $this->query->stmt->fetchAll(PDO::FETCH_ASSOC);
+                $this->setTotal(count($rows));
                 $this->addTime('Rows fetched');
                 $rows = $this->checkPermissions($rows);
                 $rows = $this->cleanJoinedUserFields($rows);
@@ -290,12 +290,33 @@ class pdoFetch extends pdoTools
 
 
     /**
-     * Set "total" placeholder for pagination
+     * Set "total" placeholder for pagination.
+     *
+     * @param int|null $fetched Number of fetched rows, when known. A result
+     * that fits into the requested page needs no second query: its total is
+     * offset + fetched.
      */
-    public function setTotal()
+    public function setTotal($fetched = null)
     {
         if ($this->config['setTotal'] && !in_array(strtolower((string)$this->config['return']), array('sql', 'ids'))) {
             $time = microtime(true);
+            $limit = (int)$this->config['limit'];
+            $offset = (int)$this->config['offset'];
+            // A short (or unlimited) page proves there are no more rows, but
+            // only if it is not empty beyond the first page: an empty page
+            // past the end would otherwise report offset as the total.
+            if ($fetched !== null
+                && ($limit === 0 || $fetched < $limit)
+                && ($fetched > 0 || $offset === 0)
+            ) {
+                $total = $offset + (int)$fetched;
+                if ($this->hasTotalVar()) {
+                    $this->modx->setPlaceholder($this->config['totalVar'], $total);
+                }
+                $this->addTime('Total rows: <b>' . $total . '</b> (from the fetched page)', microtime(true) - $time);
+
+                return;
+            }
 
             // Rebuild a clone without LIMIT/OFFSET so the original query, its
             // statement and bindings remain untouched. xPDOCriteria preserves
@@ -344,7 +365,7 @@ class pdoFetch extends pdoTools
 
                 return;
             }
-            if (isset($this->config['totalVar']) && $this->config['totalVar'] !== '') {
+            if ($this->hasTotalVar()) {
                 $this->modx->setPlaceholder($this->config['totalVar'], $total);
             }
 
@@ -366,9 +387,20 @@ class pdoFetch extends pdoTools
             self::$warnedSetTotal = true;
             $this->modx->log(modX::LOG_LEVEL_ERROR, '[pdoTools] ' . $message . ' The total placeholder was reset to 0.');
         }
-        if (isset($this->config['totalVar']) && $this->config['totalVar'] !== '') {
+        if ($this->hasTotalVar()) {
             $this->modx->setPlaceholder($this->config['totalVar'], 0);
         }
+    }
+
+
+    /**
+     * Whether a total placeholder name is configured.
+     *
+     * @return bool
+     */
+    protected function hasTotalVar()
+    {
+        return isset($this->config['totalVar']) && $this->config['totalVar'] !== '';
     }
 
 
